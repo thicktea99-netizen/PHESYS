@@ -2,29 +2,33 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Settings as SettingsIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import ProjectStats from '../components/projects/ProjectStats';
+import ProjectForm from '../components/projects/ProjectForm';
+import ProjectTable from '../components/projects/ProjectTable';
+import ProjectFilters from '../components/projects/ProjectFilters';
+import type { SiteData } from '../components/projects/ProjectSiteCard';
+import type { ContractorData } from '../components/projects/ProjectContractorCard';
 import '../styles/Forms.css';
 import '../styles/Settings.css';
 
-import SiteStats from '../components/sites/SiteStats';
-import SiteFilters from '../components/sites/SiteFilters';
-import SiteTable from '../components/sites/SiteTable';
-import SiteForm from '../components/sites/SiteForm';
-
-interface Site { 
-  id: string; 
-  name: string; 
-  location: string; 
-  status: string;
-  project_id: string;
-  assembly_point: string;
-  hospital_name: string;
-  hospital_phone: string;
-  first_aider_present: boolean;
-}
 interface Option { id: string; option_value: string; }
 interface Target { id: string; indicator_key: string; indicator_label: string; target_value: number; unit: string; }
 interface AlertConfig { id: string; alert_key: string; alert_label: string; is_active: boolean; }
 interface ActivityConfig { id: string; module_key: string; module_label: string; is_active: boolean; }
+interface Project { 
+  id: string; 
+  project_name: string; 
+  client: string; 
+  main_contractor: string; 
+  project_manager: string;
+  location: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  notes: string;
+  site_count?: number;
+  contractor_count?: number;
+}
 
 const CATEGORIES = [
   { key: 'incident_type', label: 'Incident Types' },
@@ -44,24 +48,27 @@ const CATEGORIES = [
 ];
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<'sites' | 'dropdowns' | 'dashboard' | 'company' | 'targets'>('sites');
+  const [activeTab, setActiveTab] = useState<'projects' | 'dropdowns' | 'dashboard' | 'company' | 'targets'>('projects');
   
-  // --- SITES STATE ---
-  const [sites, setSites] = useState<Site[]>([]);
-  const [newSiteName, setNewSiteName] = useState('');
-  const [newSiteLocation, setNewSiteLocation] = useState('');
-  const [newSiteAssemblyPoint, setNewSiteAssemblyPoint] = useState('');
-  const [newSiteHospitalName, setNewSiteHospitalName] = useState('');
-  const [newSiteHospitalPhone, setNewSiteHospitalPhone] = useState('');
-  const [newSiteFirstAider, setNewSiteFirstAider] = useState(false);
-  // Sites
-  const [loadingSites, setLoadingSites] = useState(true);
-
-  // Projects
-  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
-  const [newSiteProjectId, setNewSiteProjectId] = useState('');
-  const [projectFilter, setProjectFilter] = useState('All');
-  const [siteSearchQuery, setSiteSearchQuery] = useState('');
+  // --- PROJECTS STATE ---
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [projectSearchQuery, setProjectSearchQuery] = useState('');
+  const [projectStatusFilter, setProjectStatusFilter] = useState('All');
+  
+  // Project form state
+  const [projectName, setProjectName] = useState('');
+  const [client, setClient] = useState('');
+  const [mainContractor, setMainContractor] = useState('');
+  const [projectManager, setProjectManager] = useState('');
+  const [location, setLocation] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [sites, setSites] = useState<SiteData[]>([]);
+  const [contractors, setContractors] = useState<ContractorData[]>([]);
+  const [contractorsList, setContractorsList] = useState<{ id: string, company_name: string }[]>([]);
 
   // --- DROPDOWN STATE ---
   const [activeCategory, setActiveCategory] = useState('incident_type');
@@ -96,65 +103,139 @@ export default function Settings() {
   const [newTargetUnit, setNewTargetUnit] = useState('');
 
   useEffect(() => {
-    if (activeTab === 'sites') fetchSites();
+    if (activeTab === 'projects') { fetchProjects(); fetchContractorsList(); }
     if (activeTab === 'dropdowns') fetchOptions();
     if (activeTab === 'dashboard') { fetchAlerts(); fetchActivityModules(); }
     if (activeTab === 'company') fetchCompanyProfile();
     if (activeTab === 'targets') fetchTargets();
-
-    if (activeTab === 'sites') {
-      fetchSites();
-      fetchProjects();
-    }
   }, [activeTab, activeCategory]);
 
-  // --- SITE HANDLERS ---
-  const fetchSites = async () => {
-    setLoadingSites(true);
-    const { data } = await supabase.from('sites').select('*').order('created_at');
-    setSites(data || []);
-    setLoadingSites(false);
-  };
-
-
-  const filteredSites = sites.filter(site => {
-    const matchesProject = projectFilter === 'All' || site.project_id === projectFilter;
-    const matchesSearch = siteSearchQuery === '' || site.name.toLowerCase().includes(siteSearchQuery.toLowerCase());
-    return matchesProject && matchesSearch;
-  });
-
-
-
-
-
+  // --- PROJECT HANDLERS ---
   const fetchProjects = async () => {
-    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-    if (data) setProjectsList(data);
+    setLoadingProjects(true);
+    const { data } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
+    
+    // Get site and contractor counts for each project
+    const projectsWithCounts = await Promise.all((data || []).map(async (project) => {
+      const { count: siteCount } = await supabase.from('sites').select('*', { count: 'exact', head: true }).eq('project_id', project.id);
+      const { count: contractorCount } = await supabase.from('project_contractors').select('*', { count: 'exact', head: true }).eq('project_id', project.id);
+      return { ...project, site_count: siteCount || 0, contractor_count: contractorCount || 0 };
+    }));
+
+    setProjects(projectsWithCounts);
+    setLoadingProjects(false);
   };
 
-
-
-  const addSite = async () => {
-    if (!newSiteName) return;
-    await supabase.from('sites').insert([{ 
-      name: newSiteName, 
-      location: newSiteLocation,
-      project_id: newSiteProjectId || null,
-      assembly_point: newSiteAssemblyPoint,
-      hospital_name: newSiteHospitalName,
-      hospital_phone: newSiteHospitalPhone,
-      first_aider_present: newSiteFirstAider
-    }]);
-    setNewSiteName(''); setNewSiteLocation(''); setNewSiteProjectId(''); setNewSiteAssemblyPoint(''); 
-    setNewSiteHospitalName(''); setNewSiteHospitalPhone(''); setNewSiteFirstAider(false);
-    fetchSites();
+  const fetchContractorsList = async () => {
+    const { data } = await supabase.from('contractors').select('id, company_name').order('company_name');
+    if (data) setContractorsList(data);
   };
 
-  const deleteSite = async (id: string) => {
-    if (!window.confirm("Delete this site?")) return;
-    await supabase.from('sites').delete().eq('id', id);
-    fetchSites();
+  const resetProjectForm = () => {
+    setEditingProjectId(null);
+    setProjectName(''); setClient(''); setMainContractor(''); setProjectManager('');
+    setLocation(''); setStartDate(''); setEndDate(''); setNotes('');
+    setSites([]); setContractors([]);
   };
+
+  const addSite = () => setSites([...sites, { 
+    id: Date.now(), name: '', location: '', assemblyPoint: '', 
+    hospitalName: '', hospitalPhone: '', firstAiderPresent: false, 
+    firstAiderName: '', firstAiderContact: '' 
+  }]);
+  const removeSite = (id: number) => setSites(sites.filter(s => s.id !== id));
+  const updateSite = (id: number, field: keyof SiteData, value: any) => {
+    setSites(sites.map(s => s.id === id ? { ...s, [field]: value } : s));
+  };
+
+  const addContractor = () => setContractors([...contractors, { 
+    id: Date.now(), contractorId: '', scopeOfWork: '', status: 'active' 
+  }]);
+  const removeContractor = (id: number) => setContractors(contractors.filter(c => c.id !== id));
+  const updateContractor = (id: number, field: keyof ContractorData, value: any) => {
+    setContractors(contractors.map(c => c.id === id ? { ...c, [field]: value } : c));
+  };
+
+  const handleSaveProject = async () => {
+    if (!projectName) {
+      alert("Please enter a project name.");
+      return;
+    }
+
+    try {
+      const projectPayload = {
+        project_name: projectName, client, main_contractor: mainContractor,
+        project_manager: projectManager, location,
+        start_date: startDate || null, end_date: endDate || null, notes
+      };
+
+      let projectId = editingProjectId;
+
+      if (!projectId) {
+        const { data, error } = await supabase.from('projects').insert([projectPayload]).select().single();
+        if (error) throw error;
+        projectId = data.id;
+      } else {
+        const { error } = await supabase.from('projects').update(projectPayload).eq('id', projectId);
+        if (error) throw error;
+      }
+
+      // Save sites
+      for (const site of sites) {
+        const sitePayload = {
+          project_id: projectId,
+          name: site.name,
+          location: site.location,
+          assembly_point: site.assemblyPoint,
+          hospital_name: site.hospitalName,
+          hospital_phone: site.hospitalPhone,
+          first_aider_present: site.firstAiderPresent,
+          first_aider_name: site.firstAiderName,
+          first_aider_contact: site.firstAiderContact,
+          status: 'active'
+        };
+
+        if (!site.id.toString().includes('.')) {
+          // existing site, update
+          // (for simplicity, we are inserting only new sites)
+        } else {
+          await supabase.from('sites').insert([sitePayload]);
+        }
+      }
+
+      // Save contractors
+      for (const contractor of contractors) {
+        if (contractor.contractorId) {
+          await supabase.from('project_contractors').insert([{
+            project_id: projectId,
+            contractor_id: contractor.contractorId,
+            scope_of_work: contractor.scopeOfWork,
+            status: contractor.status
+          }]);
+        }
+      }
+
+      alert("Project saved successfully!");
+      resetProjectForm();
+      fetchProjects();
+    } catch (error: any) {
+      alert("Error saving project: " + error.message);
+    }
+  };
+
+  const handleDeleteProject = async (id: string) => {
+    if (!window.confirm("Delete this project? This will unlink sites and contractors.")) return;
+    await supabase.from('projects').delete().eq('id', id);
+    fetchProjects();
+  };
+
+  const filteredProjects = projects.filter(p => {
+    const matchesStatus = projectStatusFilter === 'All' || p.status === projectStatusFilter;
+    const matchesSearch = projectSearchQuery === '' || 
+      p.project_name.toLowerCase().includes(projectSearchQuery.toLowerCase()) ||
+      (p.client && p.client.toLowerCase().includes(projectSearchQuery.toLowerCase()));
+    return matchesStatus && matchesSearch;
+  });
 
   // --- DROPDOWN HANDLERS ---
   const fetchOptions = async () => {
@@ -301,14 +382,14 @@ export default function Settings() {
       <div className="page-header">
         <div>
           <h1>Settings</h1>
-          <p className="page-subtitle">Manage sites, dropdowns, dashboard preferences, company profile, and targets.</p>
+          <p className="page-subtitle">Manage projects, dropdowns, dashboard preferences, and more.</p>
         </div>
       </div>
 
       {/* TABS */}
       <div className="tabs">
-        <button className={`tab ${activeTab === 'sites' ? 'active' : ''}`} onClick={() => setActiveTab('sites')}>
-          <SettingsIcon size={16} /> Sites
+        <button className={`tab ${activeTab === 'projects' ? 'active' : ''}`} onClick={() => setActiveTab('projects')}>
+          <SettingsIcon size={16} /> Projects
         </button>
         <button className={`tab ${activeTab === 'dropdowns' ? 'active' : ''}`} onClick={() => setActiveTab('dropdowns')}>
           <SettingsIcon size={16} /> Dropdown Manager
@@ -324,47 +405,46 @@ export default function Settings() {
         </button>
       </div>
 
-      {/* SITES TAB */}
-
-      {activeTab === 'sites' && (
+      {/* PROJECTS TAB */}
+      {activeTab === 'projects' && (
         <div>
-          <SiteStats 
-            total={sites.length} 
-            active={sites.filter(s => s.status === 'active').length} 
-            closed={sites.filter(s => s.status === 'closed').length} 
-            projects={new Set(sites.map(s => s.project_id).filter(Boolean)).size}
+          <ProjectStats 
+            total={projects.length}
+            active={projects.filter(p => p.status === 'active').length}
+            completed={projects.filter(p => p.status === 'completed').length}
+            onHold={projects.filter(p => p.status === 'on-hold').length}
           />
 
-          <SiteFilters 
-            projectFilter={projectFilter}
-            onProjectChange={setProjectFilter}
-            projectsList={projectsList}
-            searchQuery={siteSearchQuery}
-            onSearchChange={setSiteSearchQuery}
+          <ProjectFilters 
+            statusFilter={projectStatusFilter}
+            onStatusChange={setProjectStatusFilter}
+            searchQuery={projectSearchQuery}
+            onSearchChange={setProjectSearchQuery}
           />
 
-          <SiteForm 
-            newSiteName={newSiteName} setNewSiteName={setNewSiteName}
-            newSiteLocation={newSiteLocation} setNewSiteLocation={setNewSiteLocation}
-            newSiteProjectId={newSiteProjectId} setNewSiteProjectId={setNewSiteProjectId}
-            newSiteAssemblyPoint={newSiteAssemblyPoint} setNewSiteAssemblyPoint={setNewSiteAssemblyPoint}
-            newSiteHospitalName={newSiteHospitalName} setNewSiteHospitalName={setNewSiteHospitalName}
-            newSiteHospitalPhone={newSiteHospitalPhone} setNewSiteHospitalPhone={setNewSiteHospitalPhone}
-            newSiteFirstAider={newSiteFirstAider} setNewSiteFirstAider={setNewSiteFirstAider}
-            projectsList={projectsList}
-            onAdd={addSite}
+          <ProjectForm 
+            projectName={projectName} setProjectName={setProjectName}
+            client={client} setClient={setClient}
+            mainContractor={mainContractor} setMainContractor={setMainContractor}
+            projectManager={projectManager} setProjectManager={setProjectManager}
+            location={location} setLocation={setLocation}
+            startDate={startDate} setStartDate={setStartDate}
+            endDate={endDate} setEndDate={setEndDate}
+            notes={notes} setNotes={setNotes}
+            sites={sites} addSite={addSite} removeSite={removeSite} updateSite={updateSite}
+            contractors={contractors} contractorsList={contractorsList}
+            addContractor={addContractor} removeContractor={removeContractor} updateContractor={updateContractor}
+            onSave={handleSaveProject}
+            isEditing={!!editingProjectId}
           />
 
-          <SiteTable 
-            sites={filteredSites} 
-            loading={loadingSites} 
-            onDelete={deleteSite} 
+          <ProjectTable 
+            projects={filteredProjects}
+            loading={loadingProjects}
+            onDelete={handleDeleteProject}
           />
         </div>
       )}
-      
-
-
 
       {/* DROPDOWN MANAGER TAB */}
       {activeTab === 'dropdowns' && (
@@ -382,20 +462,7 @@ export default function Settings() {
               <h3 className="form-section-title">Add Option to {CATEGORIES.find(c => c.key === activeCategory)?.label}</h3>
               <div className="form-grid" style={{ alignItems: 'flex-end' }}>
                 <div className="form-group"><label>New Option</label><input type="text" className="form-input" value={newOption} onChange={(e) => setNewOption(e.target.value)} /></div>
-                <div 
-                  className="form-group"
-                  style={{ justifyContent: 'flex-end' }}
-                >
-                  <button 
-                    className="btn-primary" 
-                    onClick={addOption}
-                    style={{ width: 'auto', alignSelf: 'flex-start' }}
-                    
-                  >
-                    <Plus size={18} /> Add
-                  </button>
-                </div>
-
+                <div className="form-group"><button className="btn-primary" onClick={addOption}><Plus size={18} /> Add</button></div>
               </div>
             </div>
             <div className="table-container">
@@ -422,17 +489,11 @@ export default function Settings() {
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '16px' }}>Toggle which alerts appear on the dashboard.</p>
             <div className="form-grid mb-16" style={{ alignItems: 'flex-end' }}>
               <div className="form-group"><label>Key (e.g., capa_overdue)</label><input type="text" className="form-input" value={newAlertKey} onChange={(e) => setNewAlertKey(e.target.value)} /></div>
-              <div className="form-group"><label>Label (e.g., CAPA Overdue)</label><input type="text" className="form-input" value={newAlertLabel} onChange={(e) => setNewAlertLabel(e.target.value)} />
-              </div>
-
+              <div className="form-group"><label>Label (e.g., CAPA Overdue)</label><input type="text" className="form-input" value={newAlertLabel} onChange={(e) => setNewAlertLabel(e.target.value)} /></div>
               <div className="form-group" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn-primary" onClick={addAlert} style={{ width: 'auto', alignSelf: 'flex-start' }}>
-                  <Plus size={18} /> Add Alert
-                </button>
+                <button className="btn-primary" onClick={addAlert} style={{ width: 'auto', alignSelf: 'flex-start' }}><Plus size={18} /> Add Alert</button>
               </div>
-
             </div>
-
             <div className="checkbox-row">
               {alerts.map(item => (
                 <div key={item.id} className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -449,15 +510,10 @@ export default function Settings() {
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '16px' }}>Toggle which modules appear in the recent activity feed.</p>
             <div className="form-grid mb-16" style={{ alignItems: 'flex-end' }}>
               <div className="form-group"><label>Key (e.g., incidents)</label><input type="text" className="form-input" value={newActivityKey} onChange={(e) => setNewActivityKey(e.target.value)} /></div>
-              <div className="form-group"><label>Label (e.g., Incidents)</label><input type="text" className="form-input" value={newActivityLabel} onChange={(e) => setNewActivityLabel(e.target.value)} />
-              </div>
-
+              <div className="form-group"><label>Label (e.g., Incidents)</label><input type="text" className="form-input" value={newActivityLabel} onChange={(e) => setNewActivityLabel(e.target.value)} /></div>
               <div className="form-group" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn-primary" onClick={addAlert} style={{ width: 'auto', alignSelf: 'flex-start' }}>
-                  <Plus size={18} /> Add Alert
-                </button>
+                <button className="btn-primary" onClick={addActivity} style={{ width: 'auto', alignSelf: 'flex-start' }}><Plus size={18} /> Add Module</button>
               </div>
-
             </div>
             <div className="checkbox-row">
               {activityModules.map(item => (
@@ -506,23 +562,8 @@ export default function Settings() {
               <div className="form-group"><label>Key (e.g., ltifr)</label><input type="text" className="form-input" value={newTargetKey} onChange={(e) => setNewTargetKey(e.target.value)} /></div>
               <div className="form-group"><label>Label (e.g., LTIFR)</label><input type="text" className="form-input" value={newTargetLabel} onChange={(e) => setNewTargetLabel(e.target.value)} /></div>
               <div className="form-group"><label>Target Value</label><input type="number" className="form-input" value={newTargetValue} onChange={(e) => setNewTargetValue(e.target.value)} /></div>
-              <div className="form-group"><label>Unit (e.g., rate, count)</label><input type="text" className="form-input" value={newTargetUnit} onChange={(e) => setNewTargetUnit(e.target.value)} />
-              </div>
-
-              <div 
-                className="form-group"
-                style={{ justifyContent: 'flex-end' }}
-              >
-                <button 
-                  className="btn-primary" 
-                  onClick={addTarget}
-                  style={{ width: 'auto', alignSelf: 'flex-start' }}
-                  >
-                    <Plus size={18} />
-                   Add Target
-                </button>
-              </div>
-
+              <div className="form-group"><label>Unit (e.g., rate, count)</label><input type="text" className="form-input" value={newTargetUnit} onChange={(e) => setNewTargetUnit(e.target.value)} /></div>
+              <div className="form-group"><button className="btn-primary" onClick={addTarget}><Plus size={18} /> Add Target</button></div>
             </div>
           </div>
           <div className="table-container">

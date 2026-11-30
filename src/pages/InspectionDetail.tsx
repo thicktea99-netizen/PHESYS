@@ -1,5 +1,3 @@
-
-
 // src/pages/InspectionDetail.tsx
 import { useState, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -37,7 +35,17 @@ export default function InspectionDetail() {
         .eq('inspection_id', id);
 
       if (findError) throw findError;
-      setFindings(findData || []);
+
+      // Fetch photos for each finding
+      const findingsWithPhotos = await Promise.all((findData || []).map(async (finding) => {
+        const { data: photos } = await supabase
+          .from('inspection_finding_photos')
+          .select('*')
+          .eq('finding_id', finding.id);
+        return { ...finding, photos: photos || [] };
+      }));
+
+      setFindings(findingsWithPhotos);
 
     } catch (error: any) {
       alert("Error fetching details: " + error.message);
@@ -54,9 +62,7 @@ export default function InspectionDetail() {
     <div>
       <div className="page-header">
         <div className="header-left">
-          <Link to="/inspections" className="back-link">
-            <ArrowLeft size={24} />
-          </Link>
+          <Link to="/inspections" className="back-link"><ArrowLeft size={24} /></Link>
           <div>
             <h1>INS-{String(inspection.inspection_number).padStart(4, '0')} - {inspection.inspection_type}</h1>
             <p className="page-subtitle">{inspection.site} {inspection.area ? `(${inspection.area})` : ''} • {inspection.date}</p>
@@ -67,18 +73,9 @@ export default function InspectionDetail() {
       <div className="form-card mb-24">
         <h3 className="form-section-title">Inspection Details</h3>
         <div className="form-grid">
-          <div className="form-group">
-            <label>Inspector Name</label>
-            <input type="text" className="form-input" value={inspection.inspector_name || 'N/A'} disabled />
-          </div>
-          <div className="form-group">
-            <label>Inspector Role</label>
-            <input type="text" className="form-input" value={inspection.inspector_role || 'N/A'} disabled />
-          </div>
-          <div className="form-group">
-            <label>Weather</label>
-            <input type="text" className="form-input" value={inspection.weather || 'N/A'} disabled />
-          </div>
+          <div className="form-group"><label>Inspector Name</label><input type="text" className="form-input" value={inspection.inspector_name || 'N/A'} disabled /></div>
+          <div className="form-group"><label>Inspector Role</label><input type="text" className="form-input" value={inspection.inspector_role || 'N/A'} disabled /></div>
+          <div className="form-group"><label>Weather</label><input type="text" className="form-input" value={inspection.weather || 'N/A'} disabled /></div>
         </div>
         <div className="form-group mt-16">
           <label>Overall Notes</label>
@@ -104,9 +101,14 @@ export default function InspectionDetail() {
                 {finding.requires_capa && (
                   <span className="badge status-investigating mt-8">CAPA Required</span>
                 )}
-                {finding.photo_url && (
-                  <div className="finding-photo">
-                    <img src={finding.photo_url} alt="Finding Evidence" />
+                {finding.photos && finding.photos.length > 0 && (
+                  <div className="finding-photos-grid mt-16">
+                    {finding.photos.map((photo: any) => (
+                      <div key={photo.id} className="finding-photo-item">
+                        <img src={photo.photo_url} alt="Finding Evidence" />
+                        {photo.caption && <p>{photo.caption}</p>}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

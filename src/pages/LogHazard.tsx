@@ -1,10 +1,16 @@
 // src/pages/LogHazard.tsx
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Paperclip } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
+
+interface PhotoFile {
+  id: number;
+  file: File | null;
+  caption: string;
+}
 
 export default function LogHazard() {
   const { id } = useParams();
@@ -13,7 +19,6 @@ export default function LogHazard() {
   const [observerName, setObserverName] = useState('');
   const [observerRole, setObserverRole] = useState('');
   const [entryType, setEntryType] = useState('');
-  const [projectId, setProjectId] = useState('');
   const [site, setSite] = useState('');
   const [area, setArea] = useState('');
   const [description, setDescription] = useState('');
@@ -25,34 +30,19 @@ export default function LogHazard() {
   const [consequence, setConsequence] = useState(3);
   const riskScore = likelihood * consequence;
 
-  const [existingFile, setExistingFile] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<PhotoFile[]>([]);
 
-  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
-  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [loading, setLoading] = useState(!!id);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const { data: sitesData } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
-      if (sitesData) setSitesList(sitesData);
-
-      const { data: projectsData } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-      if (projectsData) setProjectsList(projectsData);
+    const fetchSites = async () => {
+      const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+      if (data) setSitesList(data);
     };
-    fetchData();
+    fetchSites();
     if (id) fetchHazard();
   }, [id]);
-
-  // Auto-fill project when site is selected
-  useEffect(() => {
-    if (site) {
-      const selectedSite = sitesList.find(s => s.name === site);
-      if (selectedSite && selectedSite.project_id) {
-        setProjectId(selectedSite.project_id);
-      }
-    }
-  }, [site, sitesList]);
 
   const fetchHazard = async () => {
     try {
@@ -62,7 +52,6 @@ export default function LogHazard() {
       setObserverName(data.observer_name || '');
       setObserverRole(data.observer_role || '');
       setEntryType(data.entry_type || '');
-      setProjectId(data.project_id || '');
       setSite(data.project_site || '');
       setArea(data.area || '');
       setDescription(data.description || '');
@@ -71,13 +60,28 @@ export default function LogHazard() {
       setDateObserved(data.date_observed || '');
       setLikelihood(data.likelihood || 3);
       setConsequence(data.consequence || 3);
-      setExistingFile(data.photo_url || '');
+
+      // Fetch photos
+      const { data: photoData } = await supabase.from('hazard_photos').select('*').eq('hazard_id', id);
+      if (photoData) {
+        setPhotos(photoData.map((p, index) => ({
+          id: Date.now() + index,
+          file: null,
+          caption: p.caption || ''
+        })));
+      }
     } catch (error: any) {
       alert("Error loading hazard: " + error.message);
       navigate('/hazards');
     } finally {
       setLoading(false);
     }
+  };
+
+  const addPhoto = () => setPhotos([...photos, { id: Date.now(), file: null, caption: '' }]);
+  const removePhoto = (id: number) => setPhotos(photos.filter(p => p.id !== id));
+  const updatePhoto = (id: number, field: keyof PhotoFile, value: any) => {
+    setPhotos(photos.map(p => p.id === id ? { ...p, [field]: value } : p));
   };
 
   const getRiskColor = (score: number) => {
@@ -94,55 +98,65 @@ export default function LogHazard() {
     }
 
     try {
-      let photoUrl = existingFile;
-      if (selectedFile) {
-        const fileExt = selectedFile.name.split('.').pop();
-        const fileName = `hazard-${Date.now()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from('inspection-photos').upload(fileName, selectedFile);
-        if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from('inspection-photos').getPublicUrl(fileName);
-        photoUrl = urlData.publicUrl;
-      }
-
       const payload = {
         observer_name: observerName, observer_role: observerRole,
-        entry_type: entryType, project_id: projectId || null, project_site: site, area: area, description: description,
+        entry_type: entryType, project_site: site, area: area, description: description,
         likelihood: entryType === 'Positive Observation' ? null : likelihood,
         consequence: entryType === 'Positive Observation' ? null : consequence,
         risk_score: entryType === 'Positive Observation' ? null : riskScore,
         immediate_action: immediateAction, requires_capa: requiresCapa,
-        date_observed: dateObserved, photo_url: photoUrl
+        date_observed: dateObserved
       };
 
       let hazardId = id;
+      let hazardNumber = null;
+
       if (!hazardId) {
         const { data, error } = await supabase.from('hazards').insert([payload]).select().single();
         if (error) throw error;
         hazardId = data.id;
+        hazardNumber = data.hazard_number;
 
         await supabase.from('audit_logs').insert([{
           module: 'Hazards',
           action: 'Logged Hazard',
           reference: `HAZ-${String(data.hazard_number).padStart(4, '0')}`
         }]);
-
-        if (requiresCapa) {
-          await supabase.from('capa_actions').insert([{
-            action_title: `Hazard: ${entryType}`, description: description,
-            source_type: 'Hazard / Observation',
-            source_reference: `HAZ-${String(data.hazard_number).padStart(4, '0')}`,
-            action_type: 'Corrective', priority: riskScore >= 16 ? 'Critical' : riskScore >= 10 ? 'High' : riskScore >= 5 ? 'Medium' : 'Low',
-            owner: 'Unassigned', due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], status: 'open'
-          }]);
-        }
       } else {
         const { error } = await supabase.from('hazards').update(payload).eq('id', hazardId);
         if (error) throw error;
 
-        await supabase.from('audit_logs').insert([{
-          module: 'Hazards',
-          action: 'Updated Hazard',
-          reference: `HAZ-${String(hazardId).slice(0, 8)}`
+        await supabase.from('hazard_photos').delete().eq('hazard_id', hazardId);
+      }
+
+      // Save photos
+      for (const photo of photos) {
+        if (photo.file) {
+          const fileExt = photo.file.name.split('.').pop();
+          const fileName = `hazard-${hazardId}-${Date.now()}.${fileExt}`;
+          const { error: uploadError } = await supabase.storage.from('inspection-photos').upload(fileName, photo.file);
+          if (uploadError) throw uploadError;
+          const { data: urlData } = supabase.storage.from('inspection-photos').getPublicUrl(fileName);
+          
+          await supabase.from('hazard_photos').insert([{
+            hazard_id: hazardId,
+            photo_url: urlData.publicUrl,
+            caption: photo.caption
+          }]);
+        }
+      }
+
+      // Auto-generate CAPA if required
+      if (requiresCapa && hazardNumber) {
+        await supabase.from('capa_actions').insert([{
+          action_title: `Hazard: ${entryType}`, description: description,
+          source_type: 'Hazard / Observation',
+          source_reference: `HAZ-${String(hazardNumber).padStart(4, '0')}`,
+          action_type: 'Corrective', 
+          priority: riskScore >= 16 ? 'Critical' : riskScore >= 10 ? 'High' : riskScore >= 5 ? 'Medium' : 'Low',
+          owner: 'Unassigned', 
+          due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], 
+          status: 'open'
         }]);
       }
 
@@ -177,18 +191,13 @@ export default function LogHazard() {
             <label>Entry Type *</label>
             <select className="form-input" value={entryType} onChange={(e) => setEntryType(e.target.value)}>
               <option value="">Select Type...</option>
-              <option value="Hazard">Hazard</option><option value="Unsafe Act">Unsafe Act</option>
-              <option value="Unsafe Condition">Unsafe Condition</option><option value="Positive Observation">Positive Observation</option>
+              <option value="Hazard">Hazard</option>
+              <option value="Unsafe Act">Unsafe Act</option>
+              <option value="Unsafe Condition">Unsafe Condition</option>
+              <option value="Positive Observation">Positive Observation</option>
             </select>
           </div>
           <div className="form-group"><label>Date Observed *</label><input type="date" className="form-input" value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} /></div>
-          <div className="form-group">
-            <label>Project</label>
-            <select className="form-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">Select Project...</option>
-              {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
-            </select>
-          </div>
           <div className="form-group">
             <label>Site *</label>
             <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
@@ -211,15 +220,21 @@ export default function LogHazard() {
               <div className="form-group">
                 <label>Likelihood (1-5)</label>
                 <select className="form-input" value={likelihood} onChange={(e) => setLikelihood(parseInt(e.target.value))}>
-                  <option value={1}>1 - Rare</option><option value={2}>2 - Unlikely</option>
-                  <option value={3}>3 - Possible</option><option value={4}>4 - Likely</option><option value={5}>5 - Almost Certain</option>
+                  <option value={1}>1 - Rare</option>
+                  <option value={2}>2 - Unlikely</option>
+                  <option value={3}>3 - Possible</option>
+                  <option value={4}>4 - Likely</option>
+                  <option value={5}>5 - Almost Certain</option>
                 </select>
               </div>
               <div className="form-group">
                 <label>Consequence (1-5)</label>
                 <select className="form-input" value={consequence} onChange={(e) => setConsequence(parseInt(e.target.value))}>
-                  <option value={1}>1 - Insignificant</option><option value={2}>2 - Minor</option>
-                  <option value={3}>3 - Moderate</option><option value={4}>4 - Major</option><option value={5}>5 - Catastrophic</option>
+                  <option value={1}>1 - Insignificant</option>
+                  <option value={2}>2 - Minor</option>
+                  <option value={3}>3 - Moderate</option>
+                  <option value={4}>4 - Major</option>
+                  <option value={5}>5 - Catastrophic</option>
                 </select>
               </div>
               <div className="form-group">
@@ -241,15 +256,43 @@ export default function LogHazard() {
           <label htmlFor="requiresCapa" className={requiresCapa ? 'text-danger' : ''}>Requires CAPA Action</label>
         </div>
 
-        <h3 className="form-section-title mt-32">5. Attachments</h3>
-        {existingFile && <div className="mb-12"><a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Photo</a></div>}
-        <div className="upload-container">
-          <input type="file" id="hazard-file" className="hidden-input" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} />
-          <label htmlFor="hazard-file" className="upload-label">
-            <Paperclip size={24} color="var(--text-muted)" />
-            <span className="upload-text">{selectedFile ? selectedFile.name : "Upload New Photo"}</span>
-          </label>
+        <h3 className="form-section-title mt-32">5. Photos</h3>
+        
+        <div style={{ marginBottom: '12px' }}>
+          <button type="button" onClick={addPhoto} className="btn-secondary btn-small">
+            <Plus size={14} /> Add Photo
+          </button>
         </div>
+
+        {photos.length === 0 && <p className="no-findings">No photos added yet.</p>}
+
+        {photos.map((photo) => (
+          <div key={photo.id} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
+            <input
+              type="file"
+              id={`photo-${photo.id}`}
+              className="hidden-input"
+              onChange={(e) => {
+                const file = e.target.files ? e.target.files[0] : null;
+                updatePhoto(photo.id, 'file', file);
+              }}
+            />
+            <label htmlFor={`photo-${photo.id}`} className="file-upload-label" style={{ flex: 1 }}>
+              <Paperclip size={14} /> {photo.file ? photo.file.name : "Select Photo"}
+            </label>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Caption"
+              value={photo.caption}
+              onChange={(e) => updatePhoto(photo.id, 'caption', e.target.value)}
+              style={{ flex: 1, fontSize: '0.75rem' }}
+            />
+            <button type="button" onClick={() => removePhoto(photo.id)} className="btn-icon danger">
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ))}
       </div>
 
       <div className="sticky-action-bar">

@@ -17,6 +17,7 @@ interface CapaAction {
   owner: string;
   due_date: string;
   status: string;
+  site: string;
 }
 
 export default function Capa() {

@@ -11,11 +11,13 @@ export default function UploadDocument() {
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [site, setSite] = useState('');
-  const [project, setProject] = useState('');
+ 
   const [tags, setTags] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [documentCategories, setDocumentCategories] = useState<{ id: string, option_value: string }[]>([]);
+
+  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -23,6 +25,17 @@ export default function UploadDocument() {
       if (data) setDocumentCategories(data);
     };
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: catData } = await supabase.from('dropdown_options').select('id, option_value').eq('category', 'document_category').order('option_value');
+      if (catData) setDocumentCategories(catData);
+
+      const { data: sitesData } = await supabase.from('sites').select('id, name').eq('status', 'active');
+      if (sitesData) setSitesList(sitesData);
+    };
+    fetchData();
   }, []);
 
   const handleSave = async () => {
@@ -45,8 +58,8 @@ export default function UploadDocument() {
         .insert([{
           title, category, description,
           file_url: fileUrl, file_type: fileExt?.toUpperCase(),
-          site, project, tags, is_pinned: isPinned,
-          uploaded_by: 'Kwame Asante'
+          site, tags, is_pinned: isPinned,
+          uploaded_by: 'Thick Tea'
         }]);
 
       if (error) throw error;
@@ -92,9 +105,17 @@ export default function UploadDocument() {
 
         <h3 className="form-section-title mt-32">2. Categorization (Optional)</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Site</label><input type="text" className="form-input" placeholder="e.g., Podium Zone" value={site} onChange={(e) => setSite(e.target.value)} /></div>
-          <div className="form-group"><label>Project</label><input type="text" className="form-input" placeholder="e.g., Riverside Tower" value={project} onChange={(e) => setProject(e.target.value)} /></div>
-          <div className="form-group span-2"><label>Tags (Comma separated)</label><input type="text" className="form-input" placeholder="e.g., fire, evacuation, height" value={tags} onChange={(e) => setTags(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Site</label>
+            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">Select Site...</option>
+              {sitesList.map((s) => (<option key={s.id} value={s.name}>{s.name}</option>))}
+            </select>
+          </div>
+          
+
+          <div className="form-group span-2"><label>Tags (Comma separated)</label><input type="text" className="form-input" placeholder="e.g., fire, evacuation, height" value={tags} onChange={(e) => setTags(e.target.value)} />
+          </div>
         </div>
 
         <div className="checkbox-group mt-16">

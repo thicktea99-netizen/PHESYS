@@ -1,6 +1,6 @@
 // src/pages/People.tsx
 import { useState, useEffect } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import PeopleStats from '../components/people/PeopleStats';
 import PeopleFilters from '../components/people/PeopleFilters';
@@ -15,11 +15,13 @@ export default function People() {
   // Filters
   const [statusFilter, setStatusFilter] = useState('All');
   const [contractorFilter, setContractorFilter] = useState('All');
+  const [contractorTypeFilter, setContractorTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Contractor form
   const [newCompany, setNewCompany] = useState('');
   const [newHseContact, setNewHseContact] = useState('');
+  const [newCompanyType, setNewCompanyType] = useState('Subcontractor');
 
   // Person form
   const [newPersonName, setNewPersonName] = useState('');
@@ -47,8 +49,12 @@ export default function People() {
   const handleAddContractor = async () => {
     if (!newCompany) { alert("Enter a company name."); return; }
     if (newHseContact && newHseContact.length !== 10) { alert("HSE Contact must be 10 digits."); return; }
-    await supabase.from('contractors').insert([{ company_name: newCompany, hse_contact: newHseContact }]);
-    setNewCompany(''); setNewHseContact('');
+    await supabase.from('contractors').insert([{ 
+      company_name: newCompany, 
+      hse_contact: newHseContact,
+      company_type: newCompanyType
+    }]);
+    setNewCompany(''); setNewHseContact(''); setNewCompanyType('Subcontractor');
     fetchData();
   };
 
@@ -77,7 +83,7 @@ export default function People() {
     fetchData();
   };
 
-  // Filter logic
+  // Filter logic for people
   const filteredPeople = people.filter(person => {
     const matchesStatus = statusFilter === 'All' || person.status === statusFilter;
     const matchesContractor = contractorFilter === 'All' || person.contractor_id === contractorFilter;
@@ -87,11 +93,19 @@ export default function People() {
     return matchesStatus && matchesContractor && matchesSearch;
   });
 
-  // Stats
-  const totalPeople = people.length;
-  const totalContractors = contractors.length;
-  const activeWorkers = people.filter(p => p.status === 'active').length;
-  const inactiveWorkers = people.filter(p => p.status === 'inactive').length;
+  // Filter logic for contractors
+  const filteredContractors = contractors.filter(c => {
+    const matchesType = contractorTypeFilter === 'All' || c.company_type === contractorTypeFilter;
+    const matchesSearch = searchQuery === '' || 
+      c.company_name.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesType && matchesSearch;
+  });
+
+  // Stats (filtered)
+  const totalPeople = filteredPeople.length;
+  const totalContractors = filteredContractors.length;
+  const activeWorkers = filteredPeople.filter(p => p.status === 'active').length;
+  const inactiveWorkers = filteredPeople.filter(p => p.status === 'inactive').length;
 
   return (
     <div>
@@ -114,6 +128,8 @@ export default function People() {
         onStatusChange={setStatusFilter}
         contractorFilter={contractorFilter}
         onContractorChange={setContractorFilter}
+        contractorTypeFilter={contractorTypeFilter}
+        onContractorTypeChange={setContractorTypeFilter}
         contractorsList={contractors}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -124,6 +140,16 @@ export default function People() {
         <h3 className="form-section-title">Add Contractor</h3>
         <div className="form-grid" style={{ alignItems: 'flex-end' }}>
           <div className="form-group"><label>Company Name *</label><input type="text" className="form-input" value={newCompany} onChange={(e) => setNewCompany(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Company Type</label>
+            <select className="form-input" value={newCompanyType} onChange={(e) => setNewCompanyType(e.target.value)}>
+              <option value="Subcontractor">Subcontractor</option>
+              <option value="Client">Client</option>
+              <option value="Consultant">Consultant</option>
+              <option value="Supplier">Supplier</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
           <div className="form-group">
             <label>HSE Contact (10 digits)</label>
             <input type="tel" className="form-input" placeholder="10-digit Contact" value={newHseContact} onChange={(e) => {
@@ -154,6 +180,39 @@ export default function People() {
         </div>
       </div>
 
+      {/* Contractors Table */}
+      <h3 className="form-section-title mt-32">Contractors ({filteredContractors.length})</h3>
+      <div className="table-container mb-24">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Type</th>
+              <th>HSE Contact</th>
+              <th style={{ width: '50px' }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={4} className="table-message">Loading contractors...</td></tr>
+            ) : filteredContractors.length === 0 ? (
+              <tr><td colSpan={4} className="table-message">No contractors found.</td></tr>
+            ) : (
+              filteredContractors.map(c => (
+                <tr key={c.id}>
+                  <td className="font-medium">{c.company_name}</td>
+                  <td><span className="badge severity-low">{c.company_type || 'Subcontractor'}</span></td>
+                  <td>{c.hse_contact || '-'}</td>
+                  <td><button className="btn-icon danger" onClick={() => handleDeleteContractor(c.id)}><Trash2 size={16} /></button></td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* People Table */}
+      <h3 className="form-section-title mt-32">People ({filteredPeople.length})</h3>
       <PeopleTable people={filteredPeople} loading={loading} onDelete={handleDeletePerson} />
     </div>
   );

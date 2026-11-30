@@ -17,7 +17,7 @@ export default function LogCompliance() {
   const [authorityContact, setAuthorityContact] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   
-  const [project, setProject] = useState('');
+  
   const [site, setSite] = useState('');
   const [responsiblePerson, setResponsiblePerson] = useState('');
   const [responsiblePersonRole, setResponsiblePersonRole] = useState('');
@@ -65,7 +65,7 @@ export default function LogCompliance() {
         setAuthority(data.authority || '');
         setAuthorityContact(data.authority_contact || '');
         setReferenceNumber(data.reference_number || '');
-        setProject(data.project || '');
+        // setProject(data.project || '');
         setSite(data.site || '');
         setResponsiblePerson(data.responsible_person || '');
         setResponsiblePersonRole(data.responsible_person_role || '');
@@ -113,7 +113,7 @@ export default function LogCompliance() {
       const payload = {
         obligation_name: obligationName, type, category, authority,
         authority_contact: authorityContact, reference_number: referenceNumber,
-        project, site, responsible_person: responsiblePerson,
+        site, responsible_person: responsiblePerson,
         responsible_person_role: responsiblePersonRole, responsible_person_contact: responsiblePersonContact,
         issue_date: issueDate || null, expiry_date: expiryDate || null,
         renewal_lead_days: parseInt(renewalLeadDays) || 60,
@@ -172,10 +172,15 @@ export default function LogCompliance() {
 
         <h3 className="form-section-title mt-32">2. Location & Ownership</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Project</label><input type="text" className="form-input" placeholder="e.g., Riverside Tower" value={project} onChange={(e) => setProject(e.target.value)} /></div>
+          
           <div className="form-group">
+
             <label>Site</label>
-            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+            <select 
+              className="form-input" 
+              value={site} 
+              onChange={(e) => setSite(e.target.value)}
+            >
               <option value="">Select Site...</option>
               {sitesList.map((s) => (<option key={s.id} value={s.name}>{s.name}</option>))}
             </select>

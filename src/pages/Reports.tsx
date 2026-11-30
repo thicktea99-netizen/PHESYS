@@ -53,6 +53,10 @@ export default function Reports() {
   const [showPreview, setShowPreview] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
 
+  // Project state
+    const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [selectedProject, setSelectedProject] = useState('All');
+
   // Summary & Sign-Off
   const [summaryNote, setSummaryNote] = useState('');
   const [reviewedBy, setReviewedBy] = useState('');
@@ -64,20 +68,38 @@ export default function Reports() {
 
   const [isPdfMode, setIsPdfMode] = useState(false);
 
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string }[]>([]);
+
   // Remarks
   const [remarks, setRemarks] = useState<{ [key: string]: string }>({});
 
+  // Project
   useEffect(() => {
     fetchSites();
     fetchCompanyProfile();
     fetchTargets();
+    fetchProjects();
     setDefaultDates();
-  }, [periodType]);
+  }, [periodType, selectedProject]);
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
+  };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
   };
+
+  useEffect(() => {
+    if (selectedProject === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      const projectSites = sitesList.filter((s: any) => s.project_id === selectedProject);
+      setFilteredSites(projectSites);
+    }
+  }, [selectedProject, sitesList]);
 
   const fetchCompanyProfile = async () => {
     const { data } = await supabase.from('company_profile').select('*').limit(1).single();
@@ -123,6 +145,17 @@ export default function Reports() {
     setIsGenerating(true);
     try {
       const siteFilter = selectedSite === 'All' ? null : selectedSite;
+
+      // Get sites for the selected project
+      let projectSites: string[] = [];
+      if (selectedProject !== 'All') {
+        const { data: sitesData } = await supabase
+          .from('sites')
+          .select('name')
+          .eq('project_id', selectedProject);
+        projectSites = (sitesData || []).map(s => s.name);
+      }
+
       const data: any = {};
 
       // --- CALCULATE PREVIOUS PERIOD DATES ---
@@ -142,24 +175,34 @@ export default function Reports() {
       // 1. Incidents (Current)
       let incQ = supabase.from('incidents').select('*').gte('date_of_occurrence', startDate).lte('date_of_occurrence', endDate);
       if (siteFilter) incQ = incQ.eq('site', siteFilter);
+
+      if (projectSites.length > 0) incQ = incQ.in('site', projectSites);
+
       const { data: incidents } = await incQ;
       data.incidents = incidents || [];
 
       // 2. Incidents (Previous)
       let incPrevQ = supabase.from('incidents').select('*').gte('date_of_occurrence', data.periodInfo.previousStart).lte('date_of_occurrence', data.periodInfo.previousEnd);
       if (siteFilter) incPrevQ = incPrevQ.eq('site', siteFilter);
+
+      if (projectSites.length > 0) incPrevQ = incPrevQ.in('site', projectSites);
+      
       const { data: prevIncidents } = await incPrevQ;
       data.prevIncidents = prevIncidents || [];
 
       // 3. Inspections
       let inspQ = supabase.from('inspections').select('*').gte('date', startDate).lte('date', endDate);
       if (siteFilter) inspQ = inspQ.eq('site', siteFilter);
+
+      if (projectSites.length > 0) inspQ = inspQ.in('site', projectSites);
       const { data: inspections } = await inspQ;
       data.inspections = inspections || [];
 
       // 4. Hazards
       let hazQ = supabase.from('hazards').select('*').gte('date_observed', startDate).lte('date_observed', endDate);
       if (siteFilter) hazQ = hazQ.eq('project_site', siteFilter);
+      if (projectSites.length > 0) hazQ = hazQ.in('project_site', projectSites);
+
       const { data: hazards } = await hazQ;
       data.hazards = hazards || [];
 
@@ -170,6 +213,7 @@ export default function Reports() {
       // 6. Permits
       let permQ = supabase.from('permits').select('*').gte('valid_from', startDate).lte('valid_from', endDate);
       if (siteFilter) permQ = permQ.eq('site', siteFilter);
+      if (projectSites.length > 0) permQ = permQ.in('site', projectSites);
       const { data: permits } = await permQ;
       data.permits = permits || [];
 
@@ -177,6 +221,7 @@ export default function Reports() {
             // High-Risk Tasks (from active permits)
       let hrPermQ = supabase.from('permits').select('*, permit_hazards(control_measure)').eq('status', 'Active');
       if (siteFilter) hrPermQ = hrPermQ.eq('site', siteFilter);
+      
       const { data: hrPermits } = await hrPermQ;
       
       data.highRiskTasks = (hrPermits || []).map((p: any) => ({
@@ -190,8 +235,10 @@ export default function Reports() {
       // 8. Toolbox Talks
       let tbtQ = supabase.from('toolbox_talks').select('*').gte('date', startDate).lte('date', endDate);
       if (siteFilter) tbtQ = tbtQ.eq('site', siteFilter);
+      if (projectSites.length > 0) tbtQ = tbtQ.in('site', projectSites); // <-- Add this
       const { data: toolbox } = await tbtQ;
-      data.toolbox = toolbox || [];
+      data.toolbox = toolbox || []
+      
 
       // 9. Training
       const { data: training } = await supabase.from('certifications').select('*').gte('created_at', startDate).lte('created_at', endDate + 'T23:59:59');
@@ -200,24 +247,28 @@ export default function Reports() {
       // 10. Drills
       let drillQ = supabase.from('drills').select('*').gte('date', startDate).lte('date', endDate);
       if (siteFilter) drillQ = drillQ.eq('site', siteFilter);
+      if (projectSites.length > 0) drillQ = drillQ.in('site', projectSites); // <-- Add this
       const { data: drills } = await drillQ;
       data.drills = drills || [];
 
       // 11. Audits
       let auditQ = supabase.from('audits').select('*').gte('audit_date', startDate).lte('audit_date', endDate);
       if (siteFilter) auditQ = auditQ.eq('site', siteFilter);
+      if (projectSites.length > 0) auditQ = auditQ.in('site', projectSites); // <-- Add this
       const { data: audits } = await auditQ;
-      data.audits = audits || [];
+      data.audits = audits || []
 
       // 12. Equipment
       let equipQ = supabase.from('equipment').select('*');
       if (siteFilter) equipQ = equipQ.eq('site', siteFilter);
+      if (projectSites.length > 0) equipQ = equipQ.in('site', projectSites);
       const { data: equipment } = await equipQ;
       data.equipment = equipment || [];
 
       // 13. Compliance
       let compQ = supabase.from('compliance_register').select('*');
       if (siteFilter) compQ = compQ.eq('site', siteFilter);
+      if (projectSites.length > 0) compQ = compQ.in('site', projectSites);  
       const { data: compliance } = await compQ;
       data.compliance = compliance || [];
 
@@ -478,13 +529,27 @@ export default function Reports() {
       <div className="form-card mb-24">
         <h3 className="form-section-title">1. Report Parameters</h3>
         <div className="form-grid">
+          {/* Project filter */}
+          <div className="form-group">
+            <label>Project</label>
+            <select className="form-input" value={selectedProject} onChange={(e) => {
+              setSelectedProject(e.target.value);
+              setSelectedSite('All');
+            }}>
+              <option value="All">All Projects</option>
+              {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+            </select>
+          </div>
+
+          {/* Site Filter */}
           <div className="form-group">
             <label>Site</label>
             <select className="form-input" value={selectedSite} onChange={(e) => setSelectedSite(e.target.value)}>
               <option value="All">All Sites</option>
-              {sitesList.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+              {filteredSites.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
             </select>
           </div>
+
           <div className="form-group">
             <label>Period Type</label>
             <select className="form-input" value={periodType} onChange={(e) => setPeriodType(e.target.value)}>

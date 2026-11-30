@@ -1,20 +1,12 @@
 // src/pages/LogInspection.tsx
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import FindingCard from '../components/inspectionFindings/FindingCard';
+import type { Finding, PhotoFile } from '../components/inspectionFindings/FindingCard';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
-
-interface Finding {
-  id: number;
-  findingType: string;
-  description: string;
-  severity: string;
-  immediateAction: string;
-  requiresCapa: boolean;
-  file: File | null;
-}
 
 export default function LogInspection() {
   const [searchParams] = useSearchParams();
@@ -28,41 +20,31 @@ export default function LogInspection() {
   const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
 
   const [inspectionType, setInspectionType] = useState(prefillEquipment ? 'Plant & Equipment' : '');
-  const [projectId, setProjectId] = useState('');
   const [site, setSite] = useState(prefillSite || '');
   const [area, setArea] = useState('');
   const [weather, setWeather] = useState('');
   const [overallNotes, setOverallNotes] = useState(prefillEquipment ? `Inspection for: ${prefillEquipment}` : '');
 
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
-  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const { data: sitesData } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
-      if (sitesData) setSitesList(sitesData);
-
-      const { data: projectsData } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-      if (projectsData) setProjectsList(projectsData);
+    const fetchSites = async () => {
+      const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+      if (data) setSitesList(data);
     };
-    fetchData();
+    fetchSites();
   }, []);
-
-  // Auto-fill project when site is selected
-  useEffect(() => {
-    if (site) {
-      const selectedSite = sitesList.find(s => s.name === site);
-      if (selectedSite && selectedSite.project_id) {
-        setProjectId(selectedSite.project_id);
-      }
-    }
-  }, [site, sitesList]);
 
   const addFinding = () => {
     setFindings([...findings, { 
-      id: Date.now(), findingType: '', description: '', severity: 'Medium', 
-      immediateAction: '', requiresCapa: false, file: null
+      id: Date.now(), 
+      findingType: '', 
+      description: '', 
+      severity: 'Medium', 
+      immediateAction: '', 
+      requiresCapa: false, 
+      photos: [] 
     }]);
   };
 
@@ -70,6 +52,27 @@ export default function LogInspection() {
 
   const updateFinding = (id: number, field: keyof Finding, value: any) => {
     setFindings(findings.map(f => f.id === id ? { ...f, [field]: value } : f));
+  };
+
+  const addPhotoToFinding = (findingId: number) => {
+    setFindings(findings.map(f => f.id === findingId ? { 
+      ...f, 
+      photos: [...f.photos, { id: Date.now(), file: null, caption: '' }] 
+    } : f));
+  };
+
+  const removePhotoFromFinding = (findingId: number, photoId: number) => {
+    setFindings(findings.map(f => f.id === findingId ? { 
+      ...f, 
+      photos: f.photos.filter(p => p.id !== photoId) 
+    } : f));
+  };
+
+  const updatePhotoInFinding = (findingId: number, photoId: number, field: keyof PhotoFile, value: any) => {
+    setFindings(findings.map(f => f.id === findingId ? { 
+      ...f, 
+      photos: f.photos.map(p => p.id === photoId ? { ...p, [field]: value } : p) 
+    } : f));
   };
 
   const handleSave = async () => {
@@ -87,7 +90,7 @@ export default function LogInspection() {
       const { data: inspectionData, error: inspectionError } = await supabase
         .from('inspections')
         .insert([{
-          inspection_type: inspectionType, project_id: projectId || null, site: site, area: area, date: date, time: time,
+          inspection_type: inspectionType, site: site, area: area, date: date, time: time,
           weather: weather, overall_notes: overallNotes, 
           inspector_name: inspectorName, inspector_role: inspectorRole, inspector_contact: inspectorContact
         }])
@@ -96,51 +99,60 @@ export default function LogInspection() {
 
       if (inspectionError) throw inspectionError;
 
-      if (findings.length > 0) {
-        const findingsData = [];
+            if (findings.length > 0) {
+        // Save findings one by one to get IDs
+        for (const finding of findings) {
+          const { data: savedFinding, error: findingError } = await supabase
+            .from('inspection_findings')
+            .insert([{
+              inspection_id: inspectionData.id,
+              finding_type: finding.findingType,
+              description: finding.description,
+              severity: finding.severity,
+              immediate_action: finding.immediateAction,
+              requires_capa: finding.requiresCapa
+            }])
+            .select()
+            .single();
 
-        for (const f of findings) {
-          let photoUrl = null;
+          if (findingError) throw findingError;
 
-          if (f.file) {
-            const fileExt = f.file.name.split('.').pop();
-            const fileName = `finding-${Date.now()}-${Math.random()}.${fileExt}`;
-            const { error: uploadError } = await supabase.storage.from('inspection-photos').upload(fileName, f.file);
-            if (uploadError) throw uploadError;
-            const { data: urlData } = supabase.storage.from('inspection-photos').getPublicUrl(fileName);
-            photoUrl = urlData.publicUrl;
+          // Save photos for this finding
+          if (finding.photos.length > 0) {
+            for (const photo of finding.photos) {
+              if (photo.file) {
+                const fileExt = photo.file.name.split('.').pop();
+                const fileName = `finding-${savedFinding.id}-${Date.now()}-${Math.random()}.${fileExt}`;
+                const { error: uploadError } = await supabase.storage.from('inspection-photos').upload(fileName, photo.file);
+                if (uploadError) throw uploadError;
+                const { data: urlData } = supabase.storage.from('inspection-photos').getPublicUrl(fileName);
+                
+                await supabase.from('inspection_finding_photos').insert([{
+                  finding_id: savedFinding.id,
+                  photo_url: urlData.publicUrl,
+                  caption: photo.caption
+                }]);
+              }
+            }
           }
 
-          findingsData.push({
-            inspection_id: inspectionData.id, finding_type: f.findingType, description: f.description,
-            severity: f.severity, immediate_action: f.immediateAction, requires_capa: f.requiresCapa, photo_url: photoUrl
-          });
-        }
-
-        const { error: findingsError } = await supabase.from('inspection_findings').insert(findingsData);
-        if (findingsError) throw findingsError;
-
-        const capaFindings = findings.filter(f => f.requiresCapa);
-        if (capaFindings.length > 0) {
-          const capaData = capaFindings.map(f => ({
-            action_title: `Inspection Finding: ${f.findingType}`,
-            description: f.description,
-            source_type: 'Inspection Finding',
-            source_reference: `INS-${String(inspectionData.inspection_number).padStart(4, '0')}`,
-            action_type: 'Corrective', priority: f.severity, owner: 'Unassigned',
-            due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            status: 'open'
-          }));
-          const { error: capaError } = await supabase.from('capa_actions').insert(capaData);
-          if (capaError) throw capaError;
+          // Auto-generate CAPA if required
+          if (finding.requiresCapa) {
+            await supabase.from('capa_actions').insert([{
+              action_title: `Inspection Finding: ${finding.findingType}`,
+              description: finding.description,
+              source_type: 'Inspection Finding',
+              source_reference: `INS-${String(inspectionData.inspection_number).padStart(4, '0')}`,
+              action_type: 'Corrective',
+              priority: finding.severity,
+              owner: 'Unassigned',
+              due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+              status: 'open'
+            }]);
+          }
         }
       }
 
-      await supabase.from('audit_logs').insert([{
-        module: 'Inspections',
-        action: 'Completed Inspection',
-        reference: `INS-${String(inspectionData.inspection_number).padStart(4, '0')}`
-      }]);
 
       alert("Inspection saved successfully!");
       window.location.href = '/inspections';
@@ -192,13 +204,6 @@ export default function LogInspection() {
             </select>
           </div>
           <div className="form-group">
-            <label>Project</label>
-            <select className="form-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">Select Project...</option>
-              {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
             <label>Site *</label>
             <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
               <option value="">Select Site...</option>
@@ -218,51 +223,16 @@ export default function LogInspection() {
           {findings.length === 0 && <p className="no-findings">No findings added. This means a clean inspection!</p>}
 
           {findings.map((finding, index) => (
-            <div key={finding.id} className="finding-card">
-              <div className="finding-card-header">
-                <h4>Finding #{index + 1}</h4>
-                <button type="button" onClick={() => removeFinding(finding.id)} className="btn-icon danger"><Trash2 size={16} /></button>
-              </div>
-              <div className="form-grid">
-                <div className="form-group">
-                  <label>Finding Type</label>
-                  <select className="form-input" value={finding.findingType} onChange={(e) => updateFinding(finding.id, 'findingType', e.target.value)}>
-                    <option value="">Select...</option>
-                    <option value="Scaffold">Scaffold</option>
-                    <option value="PPE">PPE</option>
-                    <option value="Housekeeping">Housekeeping</option>
-                    <option value="Fire">Fire</option>
-                    <option value="Electrical">Electrical</option>
-                    <option value="Excavation">Excavation</option>
-                    <option value="Access / Egress">Access / Egress</option>
-                    <option value="Plant & Equipment">Plant & Equipment</option>
-                    <option value="Environment">Environment</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Severity</label>
-                  <select className="form-input" value={finding.severity} onChange={(e) => updateFinding(finding.id, 'severity', e.target.value)}>
-                    <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option>
-                    <option value="Critical">Critical</option><option value="Catastrophic">Catastrophic</option>
-                  </select>
-                </div>
-                <div className="form-group span-2"><label>Description</label><input type="text" className="form-input" placeholder="What did you find?" value={finding.description} onChange={(e) => updateFinding(finding.id, 'description', e.target.value)} /></div>
-                <div className="form-group span-2"><label>Immediate Action Taken</label><input type="text" className="form-input" placeholder="e.g., Stopped work, informed foreman" value={finding.immediateAction} onChange={(e) => updateFinding(finding.id, 'immediateAction', e.target.value)} /></div>
-              </div>
-
-              <div className="finding-footer">
-                <div className="checkbox-group">
-                  <input type="checkbox" id={`capa-${finding.id}`} checked={finding.requiresCapa} onChange={(e) => updateFinding(finding.id, 'requiresCapa', e.target.checked)} />
-                  <label htmlFor={`capa-${finding.id}`} className={finding.requiresCapa ? 'text-danger' : ''}>Requires CAPA Action</label>
-                </div>
-                <div>
-                  <input type="file" id={`photo-${finding.id}`} className="hidden-input" onChange={(e) => updateFinding(finding.id, 'file', e.target.files ? e.target.files[0] : null)} />
-                  <label htmlFor={`photo-${finding.id}`} className="file-upload-label">
-                    <Paperclip size={14} /> {finding.file ? finding.file.name : "Attach Photo"}
-                  </label>
-                </div>
-              </div>
-            </div>
+            <FindingCard 
+              key={finding.id}
+              finding={finding}
+              index={index}
+              onUpdate={updateFinding}
+              onRemove={removeFinding}
+              onAddPhoto={addPhotoToFinding}
+              onRemovePhoto={removePhotoFromFinding}
+              onUpdatePhoto={updatePhotoInFinding}
+            />
           ))}
         </div>
 

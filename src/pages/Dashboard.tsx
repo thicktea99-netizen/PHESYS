@@ -25,19 +25,55 @@ export default function Dashboard() {
 
   const [incidentBreakdown, setIncidentBreakdown] = useState<any[]>([]);
   const [manHoursTrend, setManHoursTrend] = useState<any[]>([]);
-  const [capaStatus, setCapaStatus] = useState<any[]>([]);
+  
   const [needsAttention, setNeedsAttention] = useState<any[]>([]);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
-  useEffect(() => {
+  // Project state 
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string }[]>([]);
+
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [selectedProject, setSelectedProject] = useState('All');
+
+
+
+    useEffect(() => {
     const savedSite = localStorage.getItem('selectedSite');
     if (savedSite) setSelectedSite(savedSite);
     fetchSites();
     fetchDashboardData();
-  }, [selectedSite, dateRange]);
+
+    // Re-fetch sites when the window regains focus (user returns to tab)
+    const handleFocus = () => {
+      fetchSites();
+    };
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [selectedSite, selectedProject, dateRange]);
+
+  useEffect(() => {
+    if (selectedProject === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      const projectSites = sitesList.filter((s: any) => s.project_id === selectedProject);
+      setFilteredSites(projectSites);
+    }
+  }, [selectedProject, sitesList]);
+
+  // Project 
+  useEffect(() => {
+    const fetchProjects = async () => {
+      const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+      if (data) setProjectsList(data);
+    };
+    fetchProjects();
+  }, []);
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
   };
 
@@ -56,6 +92,16 @@ export default function Dashboard() {
       setLoading(true);
       const startDate = getDateRange();
       const siteFilter = selectedSite === 'All' ? null : selectedSite;
+
+      // If a project is selected, get all sites for that project
+      let projectSites: string[] = [];
+      if (selectedProject !== 'All') {
+        const { data: sitesData } = await supabase
+          .from('sites')
+          .select('name')
+          .eq('project_id', selectedProject);
+        projectSites = (sitesData || []).map(s => s.name);
+      }
 
       // Fetch dashboard config (alerts and activity toggles)
       const { data: alertsConfig } = await supabase.from('dashboard_alerts').select('*');
@@ -83,6 +129,9 @@ export default function Dashboard() {
       // 2. Incidents
       let incQuery = supabase.from('incidents').select('*').gte('date_of_occurrence', startDate);
       if (siteFilter) incQuery = incQuery.eq('site', siteFilter);
+
+      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
+
       const { data: incidents } = await incQuery;
       const incidentsList = incidents || [];
       const incCount = incidentsList.length;
@@ -105,6 +154,9 @@ export default function Dashboard() {
       // 3. Inspections
       let inspQuery = supabase.from('inspections').select('*').gte('date', startDate);
       if (siteFilter) inspQuery = inspQuery.eq('site', siteFilter);
+
+      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
+
       const { data: inspections } = await inspQuery;
       const inspCount = (inspections || []).length;
 
@@ -114,15 +166,15 @@ export default function Dashboard() {
       const openCapa = capaList.filter(c => c.status === 'open' || c.status === 'in progress');
       const overdueCapa = capaList.filter(c => c.due_date && new Date(c.due_date) < new Date() && c.status !== 'closed');
 
-      setCapaStatus([
-        { name: 'Open', value: capaList.filter(c => c.status === 'open').length, color: '#ef4444' },
-        { name: 'In Progress', value: capaList.filter(c => c.status === 'in progress').length, color: '#f59e0b' },
-        { name: 'Closed', value: capaList.filter(c => c.status === 'closed').length, color: '#10b981' },
-      ]);
-
+      
       // 5. Hazards & Permits (Needs Attention)
       let hazQuery = supabase.from('hazards').select('*').eq('status', 'open');
       if (siteFilter) hazQuery = hazQuery.eq('project_site', siteFilter);
+
+      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
+
+      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
+
       const { data: hazards } = await hazQuery;
       const hazardsList = hazards || [];
 
@@ -134,6 +186,8 @@ export default function Dashboard() {
       // 6. TBTs & Training
       let tbtQuery = supabase.from('toolbox_talks').select('*').gte('date', startDate);
       if (siteFilter) tbtQuery = tbtQuery.eq('site', siteFilter);
+
+      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
       const { data: tbts } = await tbtQuery;
       const tbtList = tbts || [];
       const tbtAttendees = tbtList.reduce((sum, t) => sum + (t.attendee_count || 0), 0);
@@ -219,14 +273,25 @@ export default function Dashboard() {
         <h1>Dashboard</h1>
         <div style={{ display: 'flex', gap: '12px' }}>
 
+          {/* Project Filter */}
+          <select className="form-input" value={selectedProject} onChange={(e) => {
+            setSelectedProject(e.target.value);
+            setSelectedSite('All');
+          }} style={{ width: '200px' }}>
+            <option value="All">All Projects</option>
+            {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+          </select>
+
+
+          {/* Site Filter */}
           <select className="form-input" value={selectedSite} onChange={(e) => {
             setSelectedSite(e.target.value);
             localStorage.setItem('selectedSite', e.target.value);
-            window.dispatchEvent(new Event('siteChanged'));
           }} style={{ width: '200px' }}>
             <option value="All">All Sites</option>
-            {sitesList.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+            {filteredSites.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
           </select>
+
           <select className="form-input" value={dateRange} onChange={(e) => setDateRange(e.target.value)} style={{ width: '150px' }}>
             <option value="This Week">This Week</option>
             <option value="This Month">This Month</option>

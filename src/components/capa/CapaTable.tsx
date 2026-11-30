@@ -10,6 +10,7 @@ interface CapaAction {
   owner: string;
   due_date: string;
   status: string;
+  site: string;
 }
 
 interface CapaTableProps {
@@ -28,6 +29,7 @@ export default function CapaTable({ actions, loading, onStatusChange, onDelete }
             <th>CAPA ID</th>
             <th>Action Title</th>
             <th>Source</th>
+            <th>Site</th>
             <th>Priority</th>
             <th>Owner</th>
             <th>Due Date</th>
@@ -37,9 +39,9 @@ export default function CapaTable({ actions, loading, onStatusChange, onDelete }
         </thead>
         <tbody>
           {loading ? (
-            <tr><td colSpan={8} className="table-message">Loading actions...</td></tr>
+            <tr><td colSpan={9} className="table-message">Loading actions...</td></tr>
           ) : actions.length === 0 ? (
-            <tr><td colSpan={8} className="table-message">No CAPA actions found.</td></tr>
+            <tr><td colSpan={9} className="table-message">No CAPA actions found.</td></tr>
           ) : (
             actions.map((action) => (
               <tr 
@@ -52,6 +54,7 @@ export default function CapaTable({ actions, loading, onStatusChange, onDelete }
                 </td>
                 <td>{action.action_title}</td>
                 <td>{action.source_type}</td>
+                <td>{action.site || '-'}</td>
                 <td>
                   <span className={`badge severity-${action.priority === 'Critical' ? 'critical' : action.priority === 'High' ? 'high' : 'medium'}`}>
                     {action.priority}
@@ -70,10 +73,10 @@ export default function CapaTable({ actions, loading, onStatusChange, onDelete }
                     <option value="closed">Closed</option>
                   </select>
                 </td>
-                <td>
-                  <button className="btn-icon danger" onClick={() => onDelete(action.id)}>
-                    <Trash2 size={16} />
-                  </button>
+                <td
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button className="btn-icon danger" onClick={() => onDelete(action.id)}><Trash2 size={16} /></button>
                 </td>
               </tr>
             ))

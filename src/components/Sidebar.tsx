@@ -111,11 +111,7 @@ export default function Sidebar() {
                 <span>Man-Hours Log</span>
               </Link>
 
-              {/* // Projects */}
-              <Link to="/projects" className={`nav-item ${location.pathname.startsWith('/projects') ? 'active' : ''}`}>
-                <FolderKanban size={18} />
-                <span>Projects</span>
-              </Link>
+              
 
 
             </div>

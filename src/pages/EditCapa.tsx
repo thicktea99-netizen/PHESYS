@@ -19,20 +19,20 @@ export default function EditCapa() {
   const [owner, setOwner] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [status, setStatus] = useState('open');
-  const [projectId, setProjectId] = useState('');
+  const [site, setSite] = useState('');
   const [existingFile, setExistingFile] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchAction();
-    fetchProjects();
+    fetchSites();
   }, [id]);
 
-  const fetchProjects = async () => {
-    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-    if (data) setProjectsList(data);
+  const fetchSites = async () => {
+    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    if (data) setSitesList(data);
   };
 
   const fetchAction = async () => {
@@ -48,7 +48,7 @@ export default function EditCapa() {
       setOwner(data.owner);
       setDueDate(data.due_date);
       setStatus(data.status);
-      setProjectId(data.project_id || '');
+      setSite(data.site || '');
       setExistingFile(data.evidence_url || '');
     } catch (error: any) {
       alert("Error loading action: " + error.message);
@@ -80,7 +80,8 @@ export default function EditCapa() {
         .update({
           action_title: title, description, source_type: sourceType,
           source_reference: sourceRef, action_type: actionType,
-          priority, owner, due_date: dueDate, status, project_id: projectId || null,
+          priority, owner, due_date: dueDate, status,
+          site: site || null,
           evidence_url: evidenceUrl
         })
         .eq('id', id);
@@ -122,10 +123,10 @@ export default function EditCapa() {
         <h3 className="form-section-title mt-32">3. Assignment & Status</h3>
         <div className="form-grid">
           <div className="form-group">
-            <label>Project</label>
-            <select className="form-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">Select Project...</option>
-              {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+            <label>Site</label>
+            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">Select Site...</option>
+              {sitesList.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
             </select>
           </div>
           <div className="form-group"><label>Owner *</label><input type="text" className="form-input" value={owner} onChange={(e) => setOwner(e.target.value)} /></div>

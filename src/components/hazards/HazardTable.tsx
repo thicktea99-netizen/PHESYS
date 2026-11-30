@@ -12,6 +12,7 @@ interface Hazard {
   date_observed: string;
   status: string;
   photo_url: string;
+  hazard_photos?: { id: string }[];
 }
 
 interface HazardTableProps {
@@ -39,7 +40,7 @@ export default function HazardTable({ hazards, loading, onStatusChange, onDelete
             <th>Type</th>
             <th>Description</th>
             <th>Risk Score</th>
-            <th>Photo</th>
+            <th>Photos</th>
             <th>Status</th>
             <th style={{ width: '50px' }}></th>
           </tr>
@@ -65,8 +66,8 @@ export default function HazardTable({ hazards, loading, onStatusChange, onDelete
                   )}
                 </td>
                 <td>
-                  {hazard.photo_url ? (
-                    <a href={hazard.photo_url} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>View</a>
+                  {hazard.hazard_photos && hazard.hazard_photos.length > 0 ? (
+                    <span className="badge severity-low">{hazard.hazard_photos.length} photo(s)</span>
                   ) : (
                     <span style={{ color: 'var(--text-muted)' }}>None</span>
                   )}

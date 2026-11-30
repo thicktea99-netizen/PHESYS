@@ -15,15 +15,15 @@ export default function LogCapa() {
   const [priority, setPriority] = useState('Medium');
   const [owner, setOwner] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [projectId, setProjectId] = useState('');
-  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [site, setSite] = useState('');
+  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
 
   useEffect(() => {
-    const fetchProjects = async () => {
-      const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-      if (data) setProjectsList(data);
+    const fetchSites = async () => {
+      const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+      if (data) setSitesList(data);
     };
-    fetchProjects();
+    fetchSites();
   }, []);
 
   const handleSave = async () => {
@@ -44,7 +44,7 @@ export default function LogCapa() {
           priority: priority,
           owner: owner,
           due_date: dueDate,
-          project_id: projectId || null,
+          site: site || null,
           status: 'open'
         }]);
 
@@ -103,10 +103,10 @@ export default function LogCapa() {
         <h3 className="form-section-title mt-32">3. Assignment</h3>
         <div className="form-grid">
           <div className="form-group">
-            <label>Project</label>
-            <select className="form-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">Select Project...</option>
-              {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+            <label>Site</label>
+            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">Select Site...</option>
+              {sitesList.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
             </select>
           </div>
           <div className="form-group"><label>Action Owner *</label><input type="text" className="form-input" placeholder="e.g., ABC Scaffolding Supervisor" value={owner} onChange={(e) => setOwner(e.target.value)} /></div>

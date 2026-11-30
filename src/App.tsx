@@ -51,7 +51,7 @@ import LogTrainingSession from './pages/LogTrainingSession';
 import Inductions from './pages/Inductions';
 import LogInduction from './pages/LogInduction';
 
-import Projects from './pages/Projects';
+
 
 
 
@@ -190,7 +190,7 @@ function App() {
               <Route path="/inductions/:id" element={<LogInduction />} 
               />
 
-              <Route path="/projects" element={<Projects />} />
+              
 
 
 

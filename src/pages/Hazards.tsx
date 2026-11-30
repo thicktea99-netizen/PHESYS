@@ -19,6 +19,7 @@ interface Hazard {
   date_observed: string;
   status: string;
   photo_url: string;
+  hazard_photos?: { id: string }[];
   
 }
 
@@ -37,20 +38,20 @@ export default function Hazards() {
   }, []);
 
   const fetchHazards = async () => {
-  try {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('hazards')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    setHazards(data || []);
-  } catch (error: any) {
-    alert("Error fetching hazards: " + error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('hazards')
+        .select('*, hazard_photos(id)')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setHazards(data || []);
+    } catch (error: any) {
+      alert("Error fetching hazards: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
 
   const fetchSites = async () => {
