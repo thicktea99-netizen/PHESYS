@@ -1,6 +1,8 @@
 // src/components/drills/DrillTable.tsx
 import { Trash2 } from 'lucide-react';
 
+import {useNavigate} from 'react-router-dom';
+
 interface Drill {
   id: string;
   drill_number: number;
@@ -18,6 +20,7 @@ interface DrillTableProps {
 }
 
 export default function DrillTable({ drills, loading, onDelete }: DrillTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -39,7 +42,7 @@ export default function DrillTable({ drills, loading, onDelete }: DrillTableProp
             <tr><td colSpan={7} className="table-message">No drills found.</td></tr>
           ) : (
             drills.map((drill) => (
-              <tr key={drill.id} className="clickable-row" onClick={() => window.location.href = `/drills/${drill.id}`}>
+              <tr key={drill.id} className="clickable-row" onClick={() => navigate(`/drills/${drill.id}`)}>
                 <td className="font-medium">DRL-{String(drill.drill_number).padStart(4, '0')}</td>
                 <td>{drill.drill_type}</td>
                 <td>{drill.site}</td>

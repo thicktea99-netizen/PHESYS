@@ -6,6 +6,7 @@ import PeopleStats from '../components/people/PeopleStats';
 import PeopleFilters from '../components/people/PeopleFilters';
 import PeopleTable from '../components/people/PeopleTable';
 import '../styles/Incidents.css';
+import Pagination from '../components/Pagination';
 
 export default function People() {
   const [contractors, setContractors] = useState<any[]>([]);
@@ -30,15 +31,30 @@ export default function People() {
   const [newPersonTrade, setNewPersonTrade] = useState('');
   const [newPersonContact, setNewPersonContact] = useState('');
 
-  useEffect(() => { fetchData(); }, []);
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
+  useEffect(() => { fetchData(); }, [page]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const { data: cData } = await supabase.from('contractors').select('*').order('company_name');
+      const from = (page -1) * pageSize;
+      const to = from + pageSize - 1;
+
+      const { data: cData, count } = await supabase
+        .from('contractors')
+        .select('*', {count: 'exact'})
+        .order('company_name')
+        .range(from, to);
+
       const { data: pData } = await supabase.from('people').select('*, contractors(company_name)').order('full_name');
       setContractors(cData || []);
+
       setPeople(pData || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching data: " + error.message);
     } finally {
@@ -213,7 +229,15 @@ export default function People() {
 
       {/* People Table */}
       <h3 className="form-section-title mt-32">People ({filteredPeople.length})</h3>
-      <PeopleTable people={filteredPeople} loading={loading} onDelete={handleDeletePerson} />
+      <PeopleTable people={filteredPeople} loading={loading} onDelete={handleDeletePerson} 
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

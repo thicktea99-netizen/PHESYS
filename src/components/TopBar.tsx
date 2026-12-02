@@ -119,7 +119,7 @@ export default function TopBar() {
 
   return (
     <>
-            <header className="topbar">
+      <header className="topbar">
         <div className="topbar-left">
           <h2 title={title}>{title}</h2>
           <p className="topbar-meta">{headerInfo.siteLabel}</p>

@@ -24,7 +24,7 @@ export default function NeedsAttention({ items }: { items: AttentionItem[] }) {
             <div 
               key={index} 
               className="alert-item" 
-              onClick={() => window.location.href = item.link} 
+              onClick={() => navigate(item.link)} 
               style={{ cursor: 'pointer' }}
             >
               <div className="alert-icon danger">

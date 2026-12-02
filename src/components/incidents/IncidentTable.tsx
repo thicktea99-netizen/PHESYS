@@ -1,5 +1,6 @@
 // src/components/incidents/IncidentTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Incident {
   id: string;
@@ -19,6 +20,9 @@ interface IncidentTableProps {
 }
 
 export default function IncidentTable({ incidents, loading, onStatusChange, onDelete }: IncidentTableProps) {
+  const navigate = useNavigate();
+
+
   return (
     <div className="table-container">
       <table className="data-table">
@@ -40,7 +44,7 @@ export default function IncidentTable({ incidents, loading, onStatusChange, onDe
             <tr><td colSpan={7} className="table-message">No incidents found.</td></tr>
           ) : (
             incidents.map((incident) => (
-              <tr key={incident.id} className="clickable-row" onClick={() => window.location.href = `/incidents/${incident.id}`}>
+              <tr key={incident.id} className="clickable-row" onClick={() => navigate(`/incidents/${incident.id}`)}>
                 <td className="font-medium">INC-{String(incident.incident_number).padStart(4, '0')}</td>
                 <td>{incident.date_of_occurrence}</td>
                 <td className="text-capitalize">{incident.incident_type.replace('-', ' ')}</td>

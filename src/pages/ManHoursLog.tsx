@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/Inspections.css';
+import Pagination from '../components/Pagination';
 
 interface Snapshot {
   id: string;
@@ -25,14 +26,27 @@ export default function ManHoursLog() {
   const [lostTimeHours, setLostTimeHours] = useState('0');
   const [notes, setNotes] = useState('');
 
-  useEffect(() => { fetchSnapshots(); }, []);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
+  useEffect(() => { fetchSnapshots(); }, [page]);
 
   const fetchSnapshots = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('weekly_snapshots').select('*').order('week_start_date', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+
+
+      const { data, error, count } = await supabase
+        .from('weekly_snapshots')
+        .select('*', {count: 'exact'})
+        .order('week_start_date', { ascending: false })
+        .range(from, to);
       if (error) throw error;
       setSnapshots(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching snapshots: " + error.message);
     } finally {
@@ -126,6 +140,16 @@ export default function ManHoursLog() {
           </tbody>
         </table>
       </div>
+
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
+      />
+
+
     </div>
   );
 }

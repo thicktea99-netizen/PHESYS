@@ -1,12 +1,13 @@
 // src/pages/UploadDocument.tsx
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Paperclip } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
 export default function UploadDocument() {
+  const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -67,7 +68,7 @@ export default function UploadDocument() {
       await supabase.from('audit_logs').insert([{ module: 'Documents', action: 'Uploaded Document', reference: title }]);
 
       alert("Document uploaded successfully!");
-      window.location.href = '/documents';
+      navigate('/documents');
     } catch (error: any) {
       alert("Error uploading document: " + error.message);
     }

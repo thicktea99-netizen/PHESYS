@@ -23,7 +23,7 @@ import LogPpeCheck from './pages/LogPpeCheck';
 import Compliance from './pages/Compliance';
 import LogCompliance from './pages/LogCompliance';
 import EditCompliance from './pages/EditCompliance';
-import Training from './pages/Training';
+import Certifications from './pages/Certifications';
 import LogTraining from './pages/LogTraining';
 import EditTraining from './pages/EditTraining';
 import Documents from './pages/Documents';
@@ -117,7 +117,7 @@ function App() {
               <Route path="/compliance/:id" element={<EditCompliance />} />
 
               {/* Training */}
-              <Route path="/training" element={<Training />} />
+              <Route path="/certifications" element={<Certifications />} />
               <Route path="/training/new" element={<LogTraining />} />
               <Route path="/training/:id" element={<EditTraining />} />
 

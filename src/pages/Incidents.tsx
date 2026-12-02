@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import IncidentStats from '../components/incidents/IncidentStats';
 import IncidentFilters from '../components/incidents/IncidentFilters';
 import IncidentTable from '../components/incidents/IncidentTable';
+import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
 interface Incident {
@@ -23,6 +24,10 @@ export default function Incidents() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   // Filters
   const [statusFilter, setStatusFilter] = useState('All');
@@ -32,14 +37,24 @@ export default function Incidents() {
   useEffect(() => {
     fetchIncidents();
     fetchSites();
-  }, []);
+  }, [page]);
 
+  // Fetch Incident Data
   const fetchIncidents = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('incidents').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('incidents')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setIncidents(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching incidents: " + error.message);
     } finally {
@@ -107,6 +122,15 @@ export default function Incidents() {
         onStatusChange={handleStatusChange}
         onDelete={handleDelete}
       />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
+      />
+
+      
     </div>
   );
 }

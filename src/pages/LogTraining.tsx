@@ -1,12 +1,13 @@
 // src/pages/LogTraining.tsx
 import { useState } from 'react';
 import { ArrowLeft, Paperclip } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
 export default function LogTraining() {
+  const navigate = useNavigate();
   // --- PERSON DETAILS ---
   const [personName, setPersonName] = useState('');
   const [personRole, setPersonRole] = useState('');
@@ -67,7 +68,7 @@ export default function LogTraining() {
       if (error) throw error;
 
       alert("Certification saved successfully!");
-      window.location.href = '/training';
+      navigate('/training');
 
     } catch (error: any) {
       alert("Error saving certification: " + error.message);

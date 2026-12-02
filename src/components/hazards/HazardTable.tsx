@@ -1,5 +1,6 @@
 // src/components/hazards/HazardTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Hazard {
   id: string;
@@ -31,6 +32,9 @@ const getRiskColor = (score: number) => {
 };
 
 export default function HazardTable({ hazards, loading, onStatusChange, onDelete }: HazardTableProps) {
+  const navigate = useNavigate();
+
+
   return (
     <div className="table-container">
       <table className="data-table">
@@ -52,7 +56,7 @@ export default function HazardTable({ hazards, loading, onStatusChange, onDelete
             <tr><td colSpan={7} className="table-message">No hazards found.</td></tr>
           ) : (
             hazards.map((hazard) => (
-              <tr key={hazard.id} className="clickable-row" onClick={() => window.location.href = `/hazards/${hazard.id}`}>
+              <tr key={hazard.id} className="clickable-row" onClick={() => navigate(`/hazards/${hazard.id}`)}>
                 <td>{hazard.date_observed}</td>
                 <td>{hazard.entry_type}</td>
                 <td style={{ maxWidth: '250px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

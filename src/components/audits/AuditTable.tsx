@@ -1,5 +1,6 @@
 // src/components/audits/AuditTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Audit {
   id: string;
@@ -21,6 +22,7 @@ interface AuditTableProps {
 }
 
 export default function AuditTable({ audits, loading, onStatusChange, onDelete }: AuditTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -44,7 +46,7 @@ export default function AuditTable({ audits, loading, onStatusChange, onDelete }
             <tr><td colSpan={9} className="table-message">No audits found.</td></tr>
           ) : (
             audits.map((audit) => (
-              <tr key={audit.id} className="clickable-row" onClick={() => window.location.href = `/audits/${audit.id}`}>
+              <tr key={audit.id} className="clickable-row" onClick={() => navigate(`/audits/${audit.id}`)}>
                 <td className="font-medium">AUD-{String(audit.audit_number).padStart(4, '0')}</td>
                 <td>{audit.title}</td>
                 <td>{audit.audit_type}</td>

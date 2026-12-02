@@ -1,5 +1,6 @@
 // src/components/capa/CapaTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface CapaAction {
   id: string;
@@ -21,6 +22,7 @@ interface CapaTableProps {
 }
 
 export default function CapaTable({ actions, loading, onStatusChange, onDelete }: CapaTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -47,9 +49,9 @@ export default function CapaTable({ actions, loading, onStatusChange, onDelete }
               <tr 
                 key={action.id}
                 className="clickable-row"
-                onClick={() => window.location.href = `/capa/${action.id}`}
+                onClick={() => navigate(`/capa/${action.id}`)}
               >
-                <td className="table-link" onClick={() => window.location.href = `/capa/${action.id}`}>
+                <td className="table-link" onClick={() => navigate(`/capa/${action.id}`)}>
                   CAPA-{String(action.capa_number).padStart(4, '0')}
                 </td>
                 <td>{action.action_title}</td>

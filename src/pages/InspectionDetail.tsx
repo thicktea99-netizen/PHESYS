@@ -22,30 +22,14 @@ export default function InspectionDetail() {
       setLoading(true);
       const { data: inspData, error: inspError } = await supabase
         .from('inspections')
-        .select('*')
+        .select('*, inspection_findings(*, inspection_finding_photos(*))')
         .eq('id', id)
         .single();
 
       if (inspError) throw inspError;
+      
       setInspection(inspData);
-
-      const { data: findData, error: findError } = await supabase
-        .from('inspection_findings')
-        .select('*')
-        .eq('inspection_id', id);
-
-      if (findError) throw findError;
-
-      // Fetch photos for each finding
-      const findingsWithPhotos = await Promise.all((findData || []).map(async (finding) => {
-        const { data: photos } = await supabase
-          .from('inspection_finding_photos')
-          .select('*')
-          .eq('finding_id', finding.id);
-        return { ...finding, photos: photos || [] };
-      }));
-
-      setFindings(findingsWithPhotos);
+      setFindings(inspData.inspection_findings || []);
 
     } catch (error: any) {
       alert("Error fetching details: " + error.message);
@@ -54,6 +38,8 @@ export default function InspectionDetail() {
       setLoading(false);
     }
   };
+
+
 
   if (loading) return <div className="loading-state">Loading inspection details...</div>;
   if (!inspection) return <div className="loading-state">Inspection not found.</div>;

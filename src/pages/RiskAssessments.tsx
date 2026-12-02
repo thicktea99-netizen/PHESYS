@@ -9,6 +9,7 @@ import RiskStats from '../components/risk/RiskStats';
 import RiskFilters from '../components/risk/RiskFilters';
 
 import RiskTable from '../components/risk/RiskTable';
+import Pagination from '../components/Pagination';
 
 import '../styles/Incidents.css';
 
@@ -34,17 +35,30 @@ export default function RiskAssessments() {
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
   useEffect(() => {
     fetchAssessments();
     fetchSites();
-  }, []);
+  }, [page]);
 
   const fetchAssessments = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('risk_assessments').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('risk_assessments')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setAssessments(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching assessments: " + error.message);
     } finally {
@@ -123,6 +137,13 @@ export default function RiskAssessments() {
         assessments={filteredAssessments}
         loading={loading}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

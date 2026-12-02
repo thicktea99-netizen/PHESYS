@@ -1,7 +1,7 @@
 // src/pages/LogInspection.tsx
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import FindingCard from '../components/inspectionFindings/FindingCard';
 import type { Finding, PhotoFile } from '../components/inspectionFindings/FindingCard';
@@ -9,6 +9,7 @@ import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
 export default function LogInspection() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefillEquipment = searchParams.get('equipment');
   const prefillSite = searchParams.get('site');
@@ -155,7 +156,7 @@ export default function LogInspection() {
 
 
       alert("Inspection saved successfully!");
-      window.location.href = '/inspections';
+      navigate('/inspections');
 
     } catch (error: any) {
       alert("Error saving inspection: " + error.message);

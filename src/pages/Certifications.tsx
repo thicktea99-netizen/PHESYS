@@ -1,4 +1,4 @@
-// src/pages/Training.tsx
+// src/pages/Certifications.tsx
 import { useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import TrainingStats from '../components/training/TrainingStats';
 import TrainingFilters from '../components/training/TrainingFilters';
 import TrainingTable from '../components/training/TrainingTable';
+import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
 interface Certification {
@@ -18,23 +19,35 @@ interface Certification {
   file_url: string;
 }
 
-export default function Training() {
+export default function Certifications() {
   const [certs, setCerts] = useState<Certification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     fetchCerts();
-  }, []);
+  }, [page]);
 
   const fetchCerts = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('certifications').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('certifications')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setCerts(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching certifications: " + error.message);
     } finally {
@@ -76,10 +89,10 @@ export default function Training() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Training & Certifications</h1>
+          <h1>Certifications</h1>
           <p className="page-subtitle">Track worker competencies and expiry dates.</p>
         </div>
-        <Link to="/training/new" className="btn-primary"><Plus size={18} /> Add Certification</Link>
+        <Link to="/certifications/new" className="btn-primary"><Plus size={18} /> Add Certification</Link>
       </div>
 
       <TrainingStats total={total} valid={valid} expiringSoon={expiringSoon} expired={expired} />
@@ -95,6 +108,13 @@ export default function Training() {
         certs={filteredCerts}
         loading={loading}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

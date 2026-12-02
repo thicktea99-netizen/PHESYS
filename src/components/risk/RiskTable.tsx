@@ -1,5 +1,6 @@
 // src/components/risk/RiskTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface RiskAssessment {
   id: string;
@@ -19,6 +20,7 @@ interface RiskTableProps {
 }
 
 export default function RiskTable({ assessments, loading, onDelete }: RiskTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -41,7 +43,7 @@ export default function RiskTable({ assessments, loading, onDelete }: RiskTableP
             <tr><td colSpan={8} className="table-message">No assessments found.</td></tr>
           ) : (
             assessments.map((item) => (
-              <tr key={item.id} className="clickable-row" onClick={() => window.location.href = `/risk-assessments/${item.id}`}>
+              <tr key={item.id} className="clickable-row" onClick={() => navigate(`/risk-assessments/${item.id}`)}>
                 <td className="font-medium">RA-{String(item.ra_number).padStart(4, '0')}</td>
                 <td>
                   <span className="badge" style={{ backgroundColor: '#e0e7ff', color: '#3730a3' }}>

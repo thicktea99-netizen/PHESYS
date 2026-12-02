@@ -1,5 +1,6 @@
 // src/components/toolbox/ToolboxTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface ToolboxTalk {
   id: string;
@@ -19,6 +20,7 @@ interface ToolboxTableProps {
 }
 
 export default function ToolboxTable({ talks, loading, onDelete }: ToolboxTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -41,7 +43,7 @@ export default function ToolboxTable({ talks, loading, onDelete }: ToolboxTableP
             <tr><td colSpan={8} className="table-message">No toolbox talks found.</td></tr>
           ) : (
             talks.map((talk) => (
-              <tr key={talk.id} className="clickable-row" onClick={() => window.location.href = `/toolbox-talks/${talk.id}`}>
+              <tr key={talk.id} className="clickable-row" onClick={() => navigate(`/toolbox-talks/${talk.id}`)}>
                 <td className="font-medium">TBT-{String(talk.talk_number).padStart(4, '0')}</td>
                 <td>{talk.topic}</td>
                 <td>{talk.category || '-'}</td>

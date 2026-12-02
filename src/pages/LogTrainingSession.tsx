@@ -36,7 +36,7 @@ export default function LogTrainingSession() {
     if (id) fetchSession();
   }, [id]);
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchData = async () => {
       const { data: sitesData } = await supabase.from('sites').select('id, name').eq('status', 'active');
       if (sitesData) setSitesList(sitesData);

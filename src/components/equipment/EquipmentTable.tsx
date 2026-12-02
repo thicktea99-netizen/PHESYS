@@ -61,7 +61,7 @@ export default function EquipmentTable({ equipment, loading, onStatusChange, onD
             equipment.map((item) => {
               const inspStatus = getInspectionStatus(item.next_inspection_due);
               return (
-                <tr key={item.id} className="clickable-row" onClick={() => window.location.href = `/equipment/${item.id}`}
+                <tr key={item.id} className="clickable-row" onClick={() => navigate(`/equipment/${item.id}`)}
                 >
                   <td className="font-medium">EQP-{String(item.equipment_number).padStart(4, '0')}</td>
                   <td>{item.name}</td>

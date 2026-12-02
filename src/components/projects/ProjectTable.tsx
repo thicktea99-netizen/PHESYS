@@ -1,5 +1,6 @@
 // src/components/projects/ProjectTable.tsx
 import { Trash2, Users, MapPin } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Project {
   id: string;
@@ -19,6 +20,7 @@ interface ProjectTableProps {
 }
 
 export default function ProjectTable({ projects, loading, onDelete }: ProjectTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -41,7 +43,7 @@ export default function ProjectTable({ projects, loading, onDelete }: ProjectTab
             <tr><td colSpan={8} className="table-message">No projects found.</td></tr>
           ) : (
             projects.map((project) => (
-              <tr key={project.id} className="clickable-row" onClick={() => window.location.href = `/projects/${project.id}`}>
+              <tr key={project.id} className="clickable-row" onClick={() => navigate(`/projects/${project.id}`)}>
                 <td className="font-medium">{project.project_name}</td>
                 <td>{project.client || '-'}</td>
                 <td>{project.main_contractor || '-'}</td>

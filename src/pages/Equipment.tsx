@@ -8,6 +8,9 @@ import EquipmentFilters from '../components/equipment/EquipmentFilters';
 import EquipmentTable from '../components/equipment/EquipmentTable';
 import '../styles/Incidents.css';
 
+import Pagination from '../components/Pagination';
+
+
 interface Equipment {
   id: string;
   equipment_number: number;
@@ -28,17 +31,30 @@ export default function Equipment() {
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
   useEffect(() => {
     fetchEquipment();
     fetchSites();
-  }, []);
+  }, [page]);
 
   const fetchEquipment = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('equipment').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('equipment')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setEquipment(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching equipment: " + error.message);
     } finally {
@@ -110,6 +126,13 @@ export default function Equipment() {
         loading={loading}
         onStatusChange={handleStatusChange}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

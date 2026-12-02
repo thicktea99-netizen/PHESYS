@@ -375,10 +375,58 @@ export default function Reports() {
 
       data.closedLoop = closedLoop;
 
-      // --- PHOTOS ---
+    // --- PHOTOS (Single batch query for all sources) ---
       const photoUrls: { url: string, caption: string }[] = [];
-      data.incidents.forEach((i: any) => { if (i.photo_url) photoUrls.push({ url: i.photo_url, caption: `Incident: ${i.description}` }); });
-      data.hazards.forEach((h: any) => { if (h.photo_url) photoUrls.push({ url: h.photo_url, caption: `Hazard: ${h.description}` }); });
+
+      // 1. Incident photos (from incident_photos table)
+      if (data.incidents && data.incidents.length > 0) {
+        const incidentIds = data.incidents.map((i: any) => i.id);
+        const { data: incidentPhotos } = await supabase
+          .from('incident_photos')
+          .select('*')
+          .in('incident_id', incidentIds);
+        incidentPhotos?.forEach((p: any) => {
+          photoUrls.push({ url: p.photo_url, caption: p.caption || 'Incident photo' });
+        });
+      }
+
+      // 2. Hazard photos (from hazard_photos table)
+      if (data.hazards && data.hazards.length > 0) {
+        const hazardIds = data.hazards.map((h: any) => h.id);
+        const { data: hazardPhotos } = await supabase
+          .from('hazard_photos')
+          .select('*')
+          .in('hazard_id', hazardIds);
+        hazardPhotos?.forEach((p: any) => {
+          photoUrls.push({ url: p.photo_url, caption: p.caption || 'Hazard photo' });
+        });
+      }
+
+      // 3. Inspection finding photos (from inspection_finding_photos table)
+      if (data.inspections && data.inspections.length > 0) {
+        const inspectionIds = data.inspections.map((i: any) => i.id);
+        const { data: findings } = await supabase
+          .from('inspection_findings')
+          .select('id, inspection_id, description')
+          .in('inspection_id', inspectionIds);
+
+        if (findings && findings.length > 0) {
+          const findingIds = findings.map((f: any) => f.id);
+          const { data: findingPhotos } = await supabase
+            .from('inspection_finding_photos')
+            .select('*')
+            .in('finding_id', findingIds);
+
+          findingPhotos?.forEach((p: any) => {
+            const finding = findings.find((f: any) => f.id === p.finding_id);
+            photoUrls.push({ 
+              url: p.photo_url, 
+              caption: p.caption || `Inspection: ${finding?.description || 'Finding photo'}` 
+            });
+          });
+        }
+      }
+
       data.photos = photoUrls;
 
 

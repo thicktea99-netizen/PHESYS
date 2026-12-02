@@ -1,7 +1,7 @@
 // src/pages/Inductions.tsx
 import { useState, useEffect } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Incidents.css';
 
@@ -16,6 +16,7 @@ interface Induction {
 }
 
 export default function Inductions() {
+  const navigate = useNavigate();
   const [inductions, setInductions] = useState<Induction[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -70,7 +71,7 @@ export default function Inductions() {
               <tr><td colSpan={7} className="table-message">No induction sessions found.</td></tr>
             ) : (
               inductions.map((induction) => (
-                <tr key={induction.id} className="clickable-row" onClick={() => window.location.href = `/inductions/${induction.id}`}>
+                <tr key={induction.id} className="clickable-row" onClick={() => navigate(`/inductions/${induction.id}`)}>
                   <td className="font-medium">IND-{String(induction.induction_number).padStart(4, '0')}</td>
                   <td>{induction.site}</td>
                   <td>{new Date(induction.induction_date).toLocaleDateString()}</td>

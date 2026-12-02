@@ -1,7 +1,7 @@
 // src/pages/LogPpeCheck.tsx
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
@@ -18,6 +18,7 @@ interface PpeLine {
 }
 
 export default function LogPpeCheck() {
+  const navigate = useNavigate();
   // --- INSPECTOR DETAILS ---
   const [checkedBy, setCheckedBy] = useState('');
   const [inspectorRole, setInspectorRole] = useState('');
@@ -129,7 +130,7 @@ export default function LogPpeCheck() {
       }
 
       alert("PPE Check saved successfully!");
-      window.location.href = '/ppe-checks';
+      navigate('/ppe-checks');
 
     } catch (error: any) {
       alert("Error saving check: " + error.message);

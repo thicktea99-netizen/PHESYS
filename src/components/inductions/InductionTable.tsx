@@ -1,6 +1,8 @@
 // src/components/inductions/InductionTable.tsx
 import { Trash2 } from 'lucide-react';
 
+import {useNavigate} from 'react-router-dom';
+
 interface Induction {
   id: string;
   induction_number: number;
@@ -18,6 +20,9 @@ interface InductionTableProps {
 }
 
 export default function InductionTable({ inductions, loading, onDelete }: InductionTableProps) {
+  const navigate = useNavigate();
+
+
   return (
     <div className="table-container">
       <table className="data-table">
@@ -39,7 +44,7 @@ export default function InductionTable({ inductions, loading, onDelete }: Induct
             <tr><td colSpan={7} className="table-message">No inductions found.</td></tr>
           ) : (
             inductions.map((induction) => (
-              <tr key={induction.id} className="clickable-row" onClick={() => window.location.href = `/inductions/${induction.id}`}>
+              <tr key={induction.id} className="clickable-row" onClick={() => navigate(`/inductions/${induction.id}`)}>
                 <td className="font-medium">IND-{String(induction.induction_number).padStart(4, '0')}</td>
                 <td>{induction.person_name}</td>
                 <td>{induction.company || '-'}</td>

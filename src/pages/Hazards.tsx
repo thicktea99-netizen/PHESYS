@@ -7,6 +7,7 @@ import HazardStats from '../components/hazards/HazardStats';
 import HazardFilters from '../components/hazards/HazardFilters';
 import HazardTable from '../components/hazards/HazardTable';
 import '../styles/Incidents.css';
+import Pagination from '../components/Pagination';
 
 interface Hazard {
   id: string;
@@ -31,21 +32,30 @@ export default function Hazards() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
 
   useEffect(() => {
     fetchHazards();
     fetchSites();
-  }, []);
+  }, [page]);
 
   const fetchHazards = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
         .from('hazards')
-        .select('*, hazard_photos(id)')
-        .order('created_at', { ascending: false });
+        .select('*, hazard_photos(id)', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setHazards(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching hazards: " + error.message);
     } finally {
@@ -113,6 +123,13 @@ export default function Hazards() {
         loading={loading}
         onStatusChange={handleStatusChange}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

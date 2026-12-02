@@ -1,7 +1,7 @@
 // src/pages/LogToolboxTalk.tsx
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
@@ -11,6 +11,7 @@ interface Hazard { id: number; hazard: string; control: string; ppe: string; }
 interface Action { id: number; action: string; responsible: string; dueDate: string; status: string; }
 
 export default function LogToolboxTalk() {
+  const navigate = useNavigate();
   // --- CORE STATE ---
   const [topic, setTopic] = useState('');
   const [site, setSite] = useState('');
@@ -108,7 +109,7 @@ export default function LogToolboxTalk() {
       }
 
       alert("Toolbox Talk saved successfully!");
-      window.location.href = '/toolbox-talks';
+      navigate( '/toolbox-talks');
 
     } catch (error: any) {
       alert("Error saving talk: " + error.message);

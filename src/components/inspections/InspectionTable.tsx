@@ -1,6 +1,8 @@
 // src/components/inspections/InspectionTable.tsx
 import { Trash2 } from 'lucide-react';
 
+import {useNavigate} from 'react-router-dom';
+
 interface Inspection {
   id: string;
   inspection_number: number;
@@ -19,6 +21,9 @@ interface InspectionTableProps {
 }
 
 export default function InspectionTable({ inspections, loading, onStatusChange, onDelete }: InspectionTableProps) {
+  const navigate = useNavigate();
+
+
   return (
     <div className="table-container">
       <table className="data-table">
@@ -40,7 +45,7 @@ export default function InspectionTable({ inspections, loading, onStatusChange, 
             <tr><td colSpan={7} className="table-message">No inspections found.</td></tr>
           ) : (
             inspections.map((insp) => (
-              <tr key={insp.id} className="clickable-row" onClick={() => window.location.href = `/inspections/${insp.id}`}>
+              <tr key={insp.id} className="clickable-row" onClick={() => navigate(`/inspections/${insp.id}`)}>
                 <td className="font-medium">INS-{String(insp.inspection_number).padStart(4, '0')}</td>
                 <td>{insp.inspection_type}</td>
                 <td>{insp.site}</td>

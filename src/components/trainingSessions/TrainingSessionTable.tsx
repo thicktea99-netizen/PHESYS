@@ -1,5 +1,6 @@
 // src/components/trainingSessions/TrainingSessionTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface TrainingSession {
   id: string;
@@ -18,6 +19,7 @@ interface TrainingSessionTableProps {
 }
 
 export default function TrainingSessionTable({ sessions, loading, onDelete }: TrainingSessionTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -39,7 +41,7 @@ export default function TrainingSessionTable({ sessions, loading, onDelete }: Tr
             <tr><td colSpan={7} className="table-message">No training sessions found.</td></tr>
           ) : (
             sessions.map((session) => (
-              <tr key={session.id} className="clickable-row" onClick={() => window.location.href = `/training-sessions/${session.id}`}>
+              <tr key={session.id} className="clickable-row" onClick={() => navigate(`/training-sessions/${session.id}`)}>
                 <td className="font-medium">TRN-{String(session.training_number).padStart(4, '0')}</td>
                 <td>{session.title}</td>
                 <td>{session.training_type || '-'}</td>

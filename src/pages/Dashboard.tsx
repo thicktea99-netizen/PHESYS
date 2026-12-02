@@ -1,5 +1,6 @@
 // src/pages/Dashboard.tsx
 import { useState, useEffect } from 'react';
+import {useNavigate} from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { Plus } from 'lucide-react';
 import StatCard from '../components/StatCard';
@@ -10,6 +11,11 @@ import RecentActivity from '../components/RecentActivity';
 import '../styles/Dashboard.css';
 
 export default function Dashboard() {
+  const navigate = useNavigate();
+  // Testing
+    // throw new Error("Test error boundary");
+
+
   const [loading, setLoading] = useState(true);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [selectedSite, setSelectedSite] = useState('All');
@@ -303,10 +309,10 @@ export default function Dashboard() {
 
       {/* QUICK ACTIONS */}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
-        <button className="btn-primary" onClick={() => window.location.href = '/incidents/new'}><Plus size={16} /> Log Incident</button>
-        <button className="btn-primary" onClick={() => window.location.href = '/inspections/new'}><Plus size={16} /> Start Inspection</button>
-        <button className="btn-primary" onClick={() => window.location.href = '/hazards/new'}><Plus size={16} /> Log Hazard</button>
-        <button className="btn-primary" onClick={() => window.location.href = '/permits/new'}><Plus size={16} /> Issue Permit</button>
+        <button className="btn-primary" onClick={() => navigate('/incidents/new')}><Plus size={16} /> Log Incident</button>
+        <button className="btn-primary" onClick={() => navigate('/inspections/new')}><Plus size={16} /> Start Inspection</button>
+        <button className="btn-primary" onClick={() => navigate('/hazards/new')}><Plus size={16} /> Log Hazard</button>
+        <button className="btn-primary" onClick={() => navigate('/permits/new')}><Plus size={16} /> Issue Permit</button>
       </div>
 
       {/* ROW 1: STAT CARDS */}

@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import PermitStats from '../components/permits/PermitStats';
 import PermitFilters from '../components/permits/PermitFilters';
 import PermitTable from '../components/permits/PermitTable';
+import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
 interface Permit {
@@ -28,17 +29,30 @@ export default function Permits() {
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
   useEffect(() => {
     fetchPermits();
     fetchSites();
-  }, []);
+  }, [page]);
 
   const fetchPermits = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('permits').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('permits')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setPermits(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching permits: " + error.message);
     } finally {
@@ -105,6 +119,13 @@ export default function Permits() {
         loading={loading}
         onStatusChange={handleStatusChange}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

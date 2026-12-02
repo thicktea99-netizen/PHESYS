@@ -7,6 +7,7 @@ import InspectionStats from '../components/inspections/InspectionStats';
 import InspectionFilters from '../components/inspections/InspectionFilters';
 import InspectionTable from '../components/inspections/InspectionTable';
 import '../styles/Incidents.css';
+import Pagination from '../components/Pagination';
 
 interface Inspection {
   id: string;
@@ -27,19 +28,31 @@ export default function Inspections() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
 
   useEffect(() => {
     fetchInspections();
     fetchSites();
     fetchFindingsCount();
-  }, []);
+  }, [page]);
 
   const fetchInspections = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('inspections').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('inspections')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setInspections(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching inspections: " + error.message);
     } finally {
@@ -110,6 +123,13 @@ export default function Inspections() {
         loading={loading}
         onStatusChange={handleStatusChange}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

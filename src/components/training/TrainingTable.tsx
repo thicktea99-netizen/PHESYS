@@ -1,5 +1,6 @@
 // src/components/training/TrainingTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Certification {
   id: string;
@@ -28,6 +29,7 @@ const getStatus = (expiryDate: string) => {
 };
 
 export default function TrainingTable({ certs, loading, onDelete }: TrainingTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -52,7 +54,7 @@ export default function TrainingTable({ certs, loading, onDelete }: TrainingTabl
             certs.map((cert) => {
               const status = getStatus(cert.expiry_date);
               return (
-                <tr key={cert.id} className="clickable-row" onClick={() => window.location.href = `/training/${cert.id}`}>
+                <tr key={cert.id} className="clickable-row" onClick={() => navigate(`/training/${cert.id}`)}>
                   <td className="font-medium">CERT-{String(cert.cert_number).padStart(4, '0')}</td>
                   <td>{cert.person_name}</td>
                   <td>{cert.company || '-'}</td>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { ArrowLeft,  } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 import VictimList from '../components/incidents/VictimList';
@@ -20,9 +20,11 @@ import type { PhotoFile } from '../components/incidents/PhotoUploadList';
 import '../styles/LogIncident.css';
 
 export default function LogIncident() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
   const prefillSite = searchParams.get('site');
+  const prefillEquipment = searchParams.get('equipment');
 
   const [incidentType, setIncidentType] = useState('');
   const [severity, setSeverity] = useState('low');
@@ -184,7 +186,7 @@ export default function LogIncident() {
       }]);
 
       alert("Incident saved successfully!");
-      window.location.href = '/incidents'; 
+      navigate('/incidents'); 
 
     } catch (error: any) {
       alert("Error saving incident: " + error.message);

@@ -1,5 +1,6 @@
 // src/components/permits/PermitTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Permit {
   id: string;
@@ -20,6 +21,8 @@ interface PermitTableProps {
 }
 
 export default function PermitTable({ permits, loading, onStatusChange, onDelete }: PermitTableProps) {
+  const navigate = useNavigate();
+
   return (
     <div className="table-container">
       <table className="data-table">
@@ -41,7 +44,7 @@ export default function PermitTable({ permits, loading, onStatusChange, onDelete
             <tr><td colSpan={7} className="table-message">No permits found.</td></tr>
           ) : (
             permits.map((permit) => (
-              <tr key={permit.id} className="clickable-row" onClick={() => window.location.href = `/permits/${permit.id}`}>
+              <tr key={permit.id} className="clickable-row" onClick={() => navigate(`/permits/${permit.id}`)}>
                 <td className="font-medium">PTW-{String(permit.permit_number).padStart(4, '0')}</td>
                 <td>{permit.permit_type}</td>
                 <td style={{ maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

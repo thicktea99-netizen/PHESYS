@@ -1,5 +1,6 @@
 // src/components/ppe/PpeTable.tsx
 import { Trash2 } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface PpeCheck {
   id: string;
@@ -17,6 +18,7 @@ interface PpeTableProps {
 }
 
 export default function PpeTable({ checks, loading, onDelete }: PpeTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -37,7 +39,7 @@ export default function PpeTable({ checks, loading, onDelete }: PpeTableProps) {
             <tr><td colSpan={6} className="table-message">No PPE checks found.</td></tr>
           ) : (
             checks.map((check) => (
-              <tr key={check.id} className="clickable-row" onClick={() => window.location.href = `/ppe-checks/${check.id}`}>
+              <tr key={check.id} className="clickable-row" onClick={() => navigate(`/ppe-checks/${check.id}`)}>
                 <td className="font-medium">PPE-{String(check.check_number).padStart(4, '0')}</td>
                 <td>{check.check_type}</td>
                 <td>{check.site}</td>

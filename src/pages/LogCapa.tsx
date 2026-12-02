@@ -1,12 +1,13 @@
 // src/pages/LogCapa.tsx
 import { useState, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
 export default function LogCapa() {
+  const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [sourceType, setSourceType] = useState('');
@@ -57,7 +58,7 @@ export default function LogCapa() {
       }]);
 
       alert("CAPA Action raised successfully!");
-      window.location.href = '/capa';
+      navigate ('/capa');
 
     } catch (error: any) {
       alert("Error saving action: " + error.message);

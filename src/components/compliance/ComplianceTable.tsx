@@ -1,5 +1,6 @@
 // src/components/compliance/ComplianceTable.tsx
 import { Trash2, RefreshCw } from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 
 interface Compliance {
   id: string;
@@ -29,6 +30,7 @@ const getStatus = (expiryDate: string, leadDays: number) => {
 };
 
 export default function ComplianceTable({ records, loading, onDelete }: ComplianceTableProps) {
+  const navigate = useNavigate();
   return (
     <div className="table-container">
       <table className="data-table">
@@ -53,7 +55,7 @@ export default function ComplianceTable({ records, loading, onDelete }: Complian
             records.map((record) => {
               const status = getStatus(record.expiry_date, record.renewal_lead_days);
               return (
-                <tr key={record.id} className="clickable-row" onClick={() => window.location.href = `/compliance/${record.id}`}>
+                <tr key={record.id} className="clickable-row" onClick={() => navigate(`/compliance/${record.id}`)}>
                   <td className="font-medium">CMP-{String(record.compliance_number).padStart(4, '0')}</td>
                   <td>{record.obligation_name}</td>
                   <td>{record.authority || '-'}</td>

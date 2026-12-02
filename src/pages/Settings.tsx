@@ -111,15 +111,17 @@ export default function Settings() {
   }, [activeTab, activeCategory]);
 
   // --- PROJECT HANDLERS ---
-  const fetchProjects = async () => {
+    const fetchProjects = async () => {
     setLoadingProjects(true);
-    const { data } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
+    const { data } = await supabase
+      .from('projects')
+      .select('*, sites(count), project_contractors(count)')
+      .order('created_at', { ascending: false });
     
-    // Get site and contractor counts for each project
-    const projectsWithCounts = await Promise.all((data || []).map(async (project) => {
-      const { count: siteCount } = await supabase.from('sites').select('*', { count: 'exact', head: true }).eq('project_id', project.id);
-      const { count: contractorCount } = await supabase.from('project_contractors').select('*', { count: 'exact', head: true }).eq('project_id', project.id);
-      return { ...project, site_count: siteCount || 0, contractor_count: contractorCount || 0 };
+    const projectsWithCounts = (data || []).map((project: any) => ({
+      ...project,
+      site_count: project.sites?.[0]?.count || 0,
+      contractor_count: project.project_contractors?.[0]?.count || 0
     }));
 
     setProjects(projectsWithCounts);

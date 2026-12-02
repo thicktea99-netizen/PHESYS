@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 import ToolboxStats from '../components/toolbox/ToolboxStats';
 import ToolboxFilters from '../components/toolbox/ToolboxFilters';
 import ToolboxTable from '../components/toolbox/ToolboxTable';
+
+import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
 interface ToolboxTalk {
@@ -28,17 +30,30 @@ export default function ToolboxTalks() {
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
+
   useEffect(() => {
     fetchTalks();
     fetchSites();
-  }, []);
+  }, [page]);
 
   const fetchTalks = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('toolbox_talks').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+
+      const { data, error, count } = await supabase
+        .from('toolbox_talks')
+        .select('*', {count: 'exact'})
+        .order('created_at', { ascending: false })
+        .range(from, to)
+        ;
       if (error) throw error;
       setTalks(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching talks: " + error.message);
     } finally {
@@ -102,6 +117,13 @@ export default function ToolboxTalks() {
         talks={filteredTalks}
         loading={loading}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );
