@@ -10,6 +10,8 @@ import '../styles/Incidents.css';
 
 import Pagination from '../components/Pagination';
 
+import { useDebounce } from '../lib/useDebounce';
+
 
 interface Equipment {
   id: string;
@@ -34,6 +36,7 @@ export default function Equipment() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchEquipment();
@@ -74,19 +77,30 @@ export default function Equipment() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this equipment record?")) return;
-    await supabase.from('equipment').delete().eq('id', id);
+    
+    const originalEquipment = [...equipment];
     setEquipment(equipment.filter(e => e.id !== id));
+    
+    try {
+      const { error } = await supabase.from('equipment').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setEquipment(originalEquipment);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
   const filteredEquipment = equipment.filter(item => {
     const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
     const matchesSite = siteFilter === 'All' || item.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.type.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      item.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      item.type.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesStatus && matchesSite && matchesSearch;
   });
+
+  
 
   // Stats
   const total = equipment.length;

@@ -3,14 +3,11 @@ import { useState, useEffect } from 'react';
 import { Plus, ChevronDown, ShieldAlert, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-
 import RiskStats from '../components/risk/RiskStats';
-
 import RiskFilters from '../components/risk/RiskFilters';
-
 import RiskTable from '../components/risk/RiskTable';
 import Pagination from '../components/Pagination';
-
+import { useDebounce } from '../lib/useDebounce';
 import '../styles/Incidents.css';
 
 interface RiskAssessment {
@@ -29,15 +26,15 @@ export default function RiskAssessments() {
   const [loading, setLoading] = useState(true);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   const [typeFilter, setTypeFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 20;
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchAssessments();
@@ -73,8 +70,17 @@ export default function RiskAssessments() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this assessment? This will also delete all steps and hazards.")) return;
-    await supabase.from('risk_assessments').delete().eq('id', id);
+    
+    const originalAssessments = [...assessments];
     setAssessments(assessments.filter(a => a.id !== id));
+    
+    try {
+      const { error } = await supabase.from('risk_assessments').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setAssessments(originalAssessments);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
@@ -82,8 +88,8 @@ export default function RiskAssessments() {
     const matchesType = typeFilter === 'All' || item.assessment_type === typeFilter;
     const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
     const matchesSite = siteFilter === 'All' || item.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      item.task_name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      item.task_name.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesType && matchesStatus && matchesSite && matchesSearch;
   });
 

@@ -51,6 +51,8 @@ import LogTrainingSession from './pages/LogTrainingSession';
 import Inductions from './pages/Inductions';
 import LogInduction from './pages/LogInduction';
 
+import LoadingBar from './components/LoadingBar';
+
 
 
 
@@ -62,6 +64,7 @@ import Footer from './components/Footer';
 function App() {
   return (
     <BrowserRouter>
+      <LoadingBar />
       <div className="app-container">
         <Sidebar />
         <div className="main-content">

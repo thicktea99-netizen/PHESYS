@@ -9,6 +9,8 @@ import InspectionTable from '../components/inspections/InspectionTable';
 import '../styles/Incidents.css';
 import Pagination from '../components/Pagination';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface Inspection {
   id: string;
   inspection_number: number;
@@ -31,6 +33,8 @@ export default function Inspections() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchInspections();
@@ -77,19 +81,30 @@ export default function Inspections() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this inspection? This will also delete all findings.")) return;
-    await supabase.from('inspections').delete().eq('id', id);
+    
+    const originalInspections = [...inspections];
     setInspections(inspections.filter(i => i.id !== id));
+    
+    try {
+      const { error } = await supabase.from('inspections').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setInspections(originalInspections);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
   const filteredInspections = inspections.filter(insp => {
     const matchesStatus = statusFilter === 'All' || insp.status === statusFilter;
     const matchesSite = siteFilter === 'All' || insp.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      insp.inspection_type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (insp.area && insp.area.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesSearch = debouncedSearch === '' || 
+      insp.inspection_type.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      (insp.area && insp.area.toLowerCase().includes(debouncedSearch.toLowerCase()));
     return matchesStatus && matchesSite && matchesSearch;
   });
+
+  
 
   // Stats
   const total = inspections.length;

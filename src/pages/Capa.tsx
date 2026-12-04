@@ -7,6 +7,7 @@ import CapaStats from '../components/capa/CapaStats';
 import CapaFilters from '../components/capa/CapaFilters';
 import CapaTable from '../components/capa/CapaTable';
 import Pagination from '../components/Pagination';
+import { useDebounce } from '../lib/useDebounce';
 import '../styles/Incidents.css';
 
 interface CapaAction {
@@ -24,13 +25,14 @@ interface CapaAction {
 export default function Capa() {
   const [actions, setActions] = useState<CapaAction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 20;
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchActions();
@@ -65,17 +67,26 @@ export default function Capa() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this CAPA action?")) return;
-    await supabase.from('capa_actions').delete().eq('id', id);
+    
+    const originalActions = [...actions];
     setActions(actions.filter(a => a.id !== id));
+    
+    try {
+      const { error } = await supabase.from('capa_actions').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setActions(originalActions);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
-  // Filter logic
+  // Filter logic (uses debouncedSearch)
   const filteredActions = actions.filter(action => {
     const matchesStatus = statusFilter === 'All' || action.status === statusFilter;
     const matchesPriority = priorityFilter === 'All' || action.priority === priorityFilter;
-    const matchesSearch = searchQuery === '' || 
-      action.action_title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      action.owner.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      action.action_title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      action.owner.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesStatus && matchesPriority && matchesSearch;
   });
 

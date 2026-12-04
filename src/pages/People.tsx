@@ -8,6 +8,8 @@ import PeopleTable from '../components/people/PeopleTable';
 import '../styles/Incidents.css';
 import Pagination from '../components/Pagination';
 
+import { useDebounce } from '../lib/useDebounce';
+
 export default function People() {
   const [contractors, setContractors] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]);
@@ -74,6 +76,8 @@ export default function People() {
     fetchData();
   };
 
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
   const handleAddPerson = async () => {
     if (!newPersonName) { alert("Enter a person's name."); return; }
     await supabase.from('people').insert([{
@@ -89,31 +93,49 @@ export default function People() {
 
   const handleDeleteContractor = async (id: string) => {
     if (!window.confirm("Delete this contractor? This will unlink any people assigned to them.")) return;
-    await supabase.from('contractors').delete().eq('id', id);
-    fetchData();
+    
+    const originalContractors = [...contractors];
+    setContractors(contractors.filter(c => c.id !== id));
+    
+    try {
+      const { error } = await supabase.from('contractors').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setContractors(originalContractors);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   const handleDeletePerson = async (id: string) => {
     if (!window.confirm("Delete this person?")) return;
-    await supabase.from('people').delete().eq('id', id);
-    fetchData();
+    
+    const originalPeople = [...people];
+    setPeople(people.filter(p => p.id !== id));
+    
+    try {
+      const { error } = await supabase.from('people').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setPeople(originalPeople);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic for people
   const filteredPeople = people.filter(person => {
     const matchesStatus = statusFilter === 'All' || person.status === statusFilter;
     const matchesContractor = contractorFilter === 'All' || person.contractor_id === contractorFilter;
-    const matchesSearch = searchQuery === '' || 
-      person.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (person.role && person.role.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesSearch = debouncedSearch === '' || 
+      person.full_name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      (person.role && person.role.toLowerCase().includes(debouncedSearch.toLowerCase()));
     return matchesStatus && matchesContractor && matchesSearch;
   });
 
   // Filter logic for contractors
   const filteredContractors = contractors.filter(c => {
     const matchesType = contractorTypeFilter === 'All' || c.company_type === contractorTypeFilter;
-    const matchesSearch = searchQuery === '' || 
-      c.company_name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      c.company_name.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesType && matchesSearch;
   });
 

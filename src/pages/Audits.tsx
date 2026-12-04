@@ -9,6 +9,8 @@ import AuditTable from '../components/audits/AuditTable';
 import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface Audit {
   id: string;
   audit_number: number;
@@ -35,6 +37,8 @@ export default function Audits() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchAudits();
@@ -81,8 +85,17 @@ export default function Audits() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this audit? This will also delete all findings.")) return;
-    await supabase.from('audits').delete().eq('id', id);
+    
+    const originalAudits = [...audits];
     setAudits(audits.filter(a => a.id !== id));
+    
+    try {
+      const { error } = await supabase.from('audits').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setAudits(originalAudits);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
@@ -90,10 +103,12 @@ export default function Audits() {
     const matchesStatus = statusFilter === 'All' || audit.status === statusFilter;
     const matchesType = typeFilter === 'All' || audit.audit_type === typeFilter;
     const matchesSite = siteFilter === 'All' || audit.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      audit.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      audit.title.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesStatus && matchesType && matchesSite && matchesSearch;
   });
+
+  
 
   // Stats
   const total = audits.length;

@@ -7,6 +7,7 @@ import IncidentStats from '../components/incidents/IncidentStats';
 import IncidentFilters from '../components/incidents/IncidentFilters';
 import IncidentTable from '../components/incidents/IncidentTable';
 import Pagination from '../components/Pagination';
+import { useDebounce } from '../lib/useDebounce';
 import '../styles/Incidents.css';
 
 interface Incident {
@@ -24,22 +25,20 @@ export default function Incidents() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
-
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
   
-  // Filters
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchIncidents();
     fetchSites();
   }, [page]);
 
-  // Fetch Incident Data
   const fetchIncidents = async () => {
     try {
       setLoading(true);
@@ -74,17 +73,29 @@ export default function Incidents() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this incident?")) return;
-    await supabase.from('incidents').delete().eq('id', id);
+    
+    // 1. Remove from UI immediately
+    const originalIncidents = [...incidents];
     setIncidents(incidents.filter(i => i.id !== id));
+    
+    // 2. Delete from Supabase
+    try {
+      const { error } = await supabase.from('incidents').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      // 3. Revert if it fails
+      setIncidents(originalIncidents);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
-  // Filter logic
+  // Filter logic (uses debouncedSearch)
   const filteredIncidents = incidents.filter(inc => {
     const matchesStatus = statusFilter === 'All' || inc.status === statusFilter;
-    const matchesSite = siteFilter === 'All' || inc.site && inc.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      inc.incident_type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      inc.area.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSite = siteFilter === 'All' || (inc.site && inc.site === siteFilter);
+    const matchesSearch = debouncedSearch === '' || 
+      inc.incident_type.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      (inc.area && inc.area.toLowerCase().includes(debouncedSearch.toLowerCase()));
     return matchesStatus && matchesSite && matchesSearch;
   });
 
@@ -129,8 +140,6 @@ export default function Incidents() {
         pageSize={pageSize}
         onPageChange={setPage}
       />
-
-      
     </div>
   );
 }

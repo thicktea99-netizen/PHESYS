@@ -9,6 +9,8 @@ import TrainingTable from '../components/training/TrainingTable';
 import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface Certification {
   id: string;
   cert_number: number;
@@ -28,6 +30,8 @@ export default function Certifications() {
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchCerts();
@@ -57,8 +61,17 @@ export default function Certifications() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this certification?")) return;
-    await supabase.from('certifications').delete().eq('id', id);
+    
+    const originalCerts = [...certs];
     setCerts(certs.filter(c => c.id !== id));
+    
+    try {
+      const { error } = await supabase.from('certifications').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setCerts(originalCerts);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
@@ -72,11 +85,14 @@ export default function Certifications() {
     else if (statusFilter === 'expiring') matchesStatus = expiry !== null && diffDays! > 0 && diffDays! <= 60;
     else if (statusFilter === 'expired') matchesStatus = expiry !== null && diffDays! < 0;
 
-    const matchesSearch = searchQuery === '' || 
-      cert.person_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cert.cert_type.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      cert.person_name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      cert.cert_type.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesStatus && matchesSearch;
   });
+
+  
+
 
   // Stats
   const total = certs.length;

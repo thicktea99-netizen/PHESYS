@@ -9,6 +9,8 @@ import PermitTable from '../components/permits/PermitTable';
 import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface Permit {
   id: string;
   permit_number: number;
@@ -23,20 +25,41 @@ interface Permit {
 export default function Permits() {
   const [permits, setPermits] = useState<Permit[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string }[]>([]);
+
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  
+
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [projectFilter, setProjectFilter] = useState('All');
+
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
 
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
   useEffect(() => {
     fetchPermits();
     fetchSites();
+    fetchProjects();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
+
+
 
   const fetchPermits = async () => {
     try {
@@ -61,8 +84,13 @@ export default function Permits() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
@@ -72,19 +100,38 @@ export default function Permits() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this permit?")) return;
-    await supabase.from('permits').delete().eq('id', id);
+    
+    const originalPermits = [...permits];
     setPermits(permits.filter(p => p.id !== id));
+    
+    try {
+      const { error } = await supabase.from('permits').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setPermits(originalPermits);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
   const filteredPermits = permits.filter(permit => {
     const matchesStatus = statusFilter === 'All' || permit.status === statusFilter;
     const matchesSite = siteFilter === 'All' || permit.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      permit.work_description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      permit.receiver_name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSite && matchesSearch;
+    
+    // Project filter via site
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === permit.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
+    const matchesSearch = debouncedSearch === '' || 
+      permit.work_description.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      permit.receiver_name.toLowerCase().includes(debouncedSearch.toLowerCase());
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
+
+  
 
   // Stats
   const total = permits.length;
@@ -109,7 +156,13 @@ export default function Permits() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

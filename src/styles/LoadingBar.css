@@ -1,0 +1,26 @@
+/* src/styles/LoadingBar.css */
+
+.loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: transparent;
+  z-index: 9999;
+}
+
+.loading-bar-progress {
+  height: 100%;
+  background-color: var(--primary);
+  animation: loadingProgress 0.5s ease-out forwards;
+}
+
+@keyframes loadingProgress {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}

@@ -10,6 +10,8 @@ import ToolboxTable from '../components/toolbox/ToolboxTable';
 import Pagination from '../components/Pagination';
 import '../styles/Incidents.css';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface ToolboxTalk {
   id: string;
   talk_number: number;
@@ -61,6 +63,8 @@ export default function ToolboxTalks() {
     }
   };
 
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
   const fetchSites = async () => {
     const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
     if (data) setSitesList(data);
@@ -68,17 +72,26 @@ export default function ToolboxTalks() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this toolbox talk?")) return;
-    await supabase.from('toolbox_talks').delete().eq('id', id);
+    
+    const originalTalks = [...talks];
     setTalks(talks.filter(t => t.id !== id));
+    
+    try {
+      const { error } = await supabase.from('toolbox_talks').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setTalks(originalTalks);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
   const filteredTalks = talks.filter(talk => {
     const matchesCategory = categoryFilter === 'All' || talk.category === categoryFilter;
     const matchesSite = siteFilter === 'All' || talk.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      talk.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      talk.presenter_name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      talk.topic.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      talk.presenter_name.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesCategory && matchesSite && matchesSearch;
   });
 

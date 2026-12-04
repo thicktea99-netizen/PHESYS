@@ -1,11 +1,11 @@
 // src/components/IncidentChart.tsx
+import { memo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import '../styles/Charts.css';
 
-export default function IncidentChart({ data }: { data: any[] }) {
+function IncidentChart({ data }: { data: any[] }) {
   const COLORS = ['#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#ec4899', '#06b6d4'];
 
-  // Helper to shorten long labels
   const shortenLabel = (label: string) => {
     if (label.length > 12) {
       return label.substring(0, 10) + '...';
@@ -37,8 +37,7 @@ export default function IncidentChart({ data }: { data: any[] }) {
               <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
               <Tooltip 
                 contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }} 
-                formatter={(value:any) => [`${value}`,'Count']}
-                
+                formatter={(value: any) => [`${value}`, 'Count']}
               />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                 {data.map((_, index) => (
@@ -52,3 +51,5 @@ export default function IncidentChart({ data }: { data: any[] }) {
     </div>
   );
 }
+
+export default memo(IncidentChart);

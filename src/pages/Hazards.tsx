@@ -9,6 +9,8 @@ import HazardTable from '../components/hazards/HazardTable';
 import '../styles/Incidents.css';
 import Pagination from '../components/Pagination';
 
+import { useDebounce } from '../lib/useDebounce';
+
 interface Hazard {
   id: string;
   hazard_number: number;
@@ -35,6 +37,8 @@ export default function Hazards() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchHazards();
@@ -76,19 +80,30 @@ export default function Hazards() {
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this hazard?")) return;
-    await supabase.from('hazards').delete().eq('id', id);
+    
+    const originalHazards = [...hazards];
     setHazards(hazards.filter(h => h.id !== id));
+    
+    try {
+      const { error } = await supabase.from('hazards').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setHazards(originalHazards);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
   // Filter logic
   const filteredHazards = hazards.filter(hazard => {
     const matchesStatus = statusFilter === 'All' || hazard.status === statusFilter;
     const matchesSite = siteFilter === 'All' || hazard.project_site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      hazard.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      hazard.entry_type.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = debouncedSearch === '' || 
+      hazard.description.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      hazard.entry_type.toLowerCase().includes(debouncedSearch.toLowerCase());
     return matchesStatus && matchesSite && matchesSearch;
   });
+
+  
 
   // Stats
   const total = hazards.length;
