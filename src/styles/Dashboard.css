@@ -130,6 +130,11 @@
 .severity-critical { background-color: #fee2e2; color: #991b1b; }
 .severity-catastrophic { background-color: #7f1d1d; color: #ffffff; }
 
+/* Severity compliance.. */
+.severity-compliant { background-color: #d1fae5; color: #065f46; }
+.severity-damaged { background-color: #fee2e2; color: #991b1b; }
+.severity-quarantined { background-color: #fef3c7; color: #92400e; }
+
 /* Status Colors */
 .status-investigating { background-color: #e0e7ff; color: #3730a3; }
 .status-closed { background-color: #d1fae5; color: #065f46; }

@@ -1,21 +1,24 @@
 // src/components/incidents/VictimList.tsx
 import { Plus, Trash2 } from 'lucide-react';
-
-export interface Victim {
-  id: number;
-  name: string;
-  role: string;
-  contact: string;
-}
+import { useFieldArray, type UseFormRegister, type Control, type FieldErrors } from 'react-hook-form';
+import type { IncidentFormInput } from '../../lib/schemas/incident.schema';
 
 interface VictimListProps {
-  victims: Victim[];
-  onAdd: () => void;
-  onRemove: (id: number) => void;
-  onUpdate: (id: number, field: keyof Victim, value: string) => void;
+  register: UseFormRegister<IncidentFormInput>;
+  control: Control<IncidentFormInput>;
+  errors: FieldErrors<IncidentFormInput>;
 }
 
-export default function VictimList({ victims, onAdd, onRemove, onUpdate }: VictimListProps) {
+export default function VictimList({ register, control, errors }: VictimListProps) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'victims',
+  });
+
+  const handleAdd = () => {
+    append({ id: Date.now(), name: '', role: '', contact: '' });
+  };
+
   return (
     <div className="findings-container mt-16">
       <div className="findings-header">
@@ -23,40 +26,39 @@ export default function VictimList({ victims, onAdd, onRemove, onUpdate }: Victi
           <h3>Victim Details</h3>
           <p>Record each person involved in the incident.</p>
         </div>
-        <button type="button" onClick={onAdd} className="btn-secondary btn-small">
+        <button type="button" onClick={handleAdd} className="btn-secondary btn-small">
           <Plus size={14} /> Add Victim
         </button>
       </div>
 
-      {victims.length === 0 && <p className="no-findings">No victims added yet.</p>}
+      {fields.length === 0 && <p className="no-findings">No victims added yet.</p>}
 
-      {victims.map((victim) => (
-        <div key={victim.id} className="witness-row" style={{ gridTemplateColumns: '2fr 2fr 2fr auto' }}>
+      {fields.map((field, index) => (
+        <div key={field.id} className="victim-row">
           <input
             type="text"
             className="form-input"
             placeholder="Name"
-            value={victim.name}
-            onChange={(e) => onUpdate(victim.id, 'name', e.target.value)}
+            {...register(`victims.${index}.name`)}
           />
           <input
             type="text"
             className="form-input"
             placeholder="Role / Company"
-            value={victim.role}
-            onChange={(e) => onUpdate(victim.id, 'role', e.target.value)}
+            {...register(`victims.${index}.role`)}
           />
-          <input
-            type="tel"
-            className="form-input"
-            placeholder="10-digit Contact"
-            value={victim.contact}
-            onChange={(e) => {
-              const val = e.target.value.replace(/\D/g, '');
-              if (val.length <= 10) onUpdate(victim.id, 'contact', val);
-            }}
-          />
-          <button type="button" onClick={() => onRemove(victim.id)} className="btn-icon danger">
+          <div className="victim-row-contact">
+            <input
+              type="tel"
+              className={`form-input ${errors.victims?.[index]?.contact ? 'input-error' : ''}`}
+              placeholder="10-digit Contact"
+              {...register(`victims.${index}.contact`)}
+            />
+            {errors.victims?.[index]?.contact && (
+              <p className="error-message">{errors.victims[index]?.contact?.message}</p>
+            )}
+          </div>
+          <button type="button" onClick={() => remove(index)} className="btn-icon danger">
             <Trash2 size={18} />
           </button>
         </div>

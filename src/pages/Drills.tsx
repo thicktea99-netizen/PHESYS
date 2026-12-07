@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 import DrillStats from '../components/drills/DrillStats';
 import DrillFilters from '../components/drills/DrillFilters';
 import DrillTable from '../components/drills/DrillTable';
+import Pagination from '../components/Pagination';
+import { useDebounce } from '../lib/useDebounce';
 import '../styles/Incidents.css';
 
 interface Drill {
@@ -21,23 +23,48 @@ interface Drill {
 export default function Drills() {
   const [drills, setDrills] = useState<Drill[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchDrills();
     fetchSites();
-  }, []);
+    fetchProjects();
+  }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchDrills = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase.from('drills').select('*').order('created_at', { ascending: false });
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      
+      const { data, error, count } = await supabase
+        .from('drills')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      
       if (error) throw error;
       setDrills(data || []);
+      setTotalCount(count || 0);
     } catch (error: any) {
       alert("Error fetching drills: " + error.message);
     } finally {
@@ -46,26 +73,44 @@ export default function Drills() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this drill record?")) return;
-    await supabase.from('drills').delete().eq('id', id);
+    
+    const originalDrills = [...drills];
     setDrills(drills.filter(d => d.id !== id));
+    
+    try {
+      const { error } = await supabase.from('drills').delete().eq('id', id);
+      if (error) throw error;
+    } catch (error: any) {
+      setDrills(originalDrills);
+      alert("Failed to delete: " + error.message);
+    }
   };
 
-  // Filter logic
   const filteredDrills = drills.filter(drill => {
     const matchesStatus = statusFilter === 'All' || drill.status === statusFilter;
     const matchesSite = siteFilter === 'All' || drill.site === siteFilter;
-    const matchesSearch = searchQuery === '' || 
-      drill.drill_type.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSite && matchesSearch;
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === drill.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
+    const matchesSearch = debouncedSearch === '' || drill.drill_type.toLowerCase().includes(debouncedSearch.toLowerCase());
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
 
-  // Stats
   const total = drills.length;
   const completed = drills.filter(d => d.status === 'Completed').length;
   const planned = drills.filter(d => d.status === 'Planned').length;
@@ -88,7 +133,13 @@ export default function Drills() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
@@ -97,6 +148,13 @@ export default function Drills() {
         drills={filteredDrills}
         loading={loading}
         onDelete={handleDelete}
+      />
+
+      <Pagination 
+        currentPage={page}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        onPageChange={setPage}
       />
     </div>
   );

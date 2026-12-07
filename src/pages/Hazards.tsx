@@ -6,10 +6,9 @@ import { supabase } from '../lib/supabase';
 import HazardStats from '../components/hazards/HazardStats';
 import HazardFilters from '../components/hazards/HazardFilters';
 import HazardTable from '../components/hazards/HazardTable';
-import '../styles/Incidents.css';
 import Pagination from '../components/Pagination';
-
 import { useDebounce } from '../lib/useDebounce';
+import '../styles/Incidents.css';
 
 interface Hazard {
   id: string;
@@ -23,27 +22,37 @@ interface Hazard {
   status: string;
   photo_url: string;
   hazard_photos?: { id: string }[];
-  
 }
 
 export default function Hazards() {
   const [hazards, setHazards] = useState<Hazard[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
-  
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [siteFilter, setSiteFilter] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
-
+  
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchHazards();
     fetchSites();
+    fetchProjects();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchHazards = async () => {
     try {
@@ -67,10 +76,14 @@ export default function Hazards() {
     }
   };
 
-
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
@@ -93,19 +106,22 @@ export default function Hazards() {
     }
   };
 
-  // Filter logic
   const filteredHazards = hazards.filter(hazard => {
     const matchesStatus = statusFilter === 'All' || hazard.status === statusFilter;
     const matchesSite = siteFilter === 'All' || hazard.project_site === siteFilter;
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === hazard.project_site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
     const matchesSearch = debouncedSearch === '' || 
       hazard.description.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       hazard.entry_type.toLowerCase().includes(debouncedSearch.toLowerCase());
-    return matchesStatus && matchesSite && matchesSearch;
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
 
-  
-
-  // Stats
   const total = hazards.length;
   const open = hazards.filter(h => h.status !== 'closed').length;
   const closed = hazards.filter(h => h.status === 'closed').length;
@@ -128,7 +144,13 @@ export default function Hazards() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

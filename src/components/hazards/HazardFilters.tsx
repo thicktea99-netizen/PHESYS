@@ -5,7 +5,10 @@ interface HazardFiltersProps {
   onStatusChange: (value: string) => void;
   siteFilter: string;
   onSiteChange: (value: string) => void;
+  projectFilter: string;
+  onProjectChange: (value: string) => void;
   sitesList: { id: string, name: string }[];
+  projectsList: { id: string, project_name: string }[];
   searchQuery: string;
   onSearchChange: (value: string) => void;
 }
@@ -13,7 +16,9 @@ interface HazardFiltersProps {
 export default function HazardFilters({ 
   statusFilter, onStatusChange, 
   siteFilter, onSiteChange, 
-  sitesList, searchQuery, onSearchChange 
+  projectFilter, onProjectChange,
+  sitesList, projectsList,
+  searchQuery, onSearchChange 
 }: HazardFiltersProps) {
   return (
     <div className="filter-bar">
@@ -26,7 +31,11 @@ export default function HazardFilters({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <select className="form-input" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} style={{ width: '180px' }}>
+      <select className="form-input" value={projectFilter} onChange={(e) => onProjectChange(e.target.value)} style={{ width: '180px' }}>
+        <option value="All">All Projects</option>
+        {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+      </select>
+      <select className="form-input" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} style={{ width: '150px' }}>
         <option value="All">All Statuses</option>
         <option value="open">Open</option>
         <option value="closed">Closed</option>

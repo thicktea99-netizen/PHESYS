@@ -5,9 +5,12 @@ interface AuditFiltersProps {
   onStatusChange: (value: string) => void;
   typeFilter: string;
   onTypeChange: (value: string) => void;
-  sitesList: { id: string, name: string }[];
   siteFilter: string;
   onSiteChange: (value: string) => void;
+  projectFilter: string;
+  onProjectChange: (value: string) => void;
+  sitesList: { id: string, name: string, project_id: string }[];
+  projectsList: { id: string, project_name: string }[];
   searchQuery: string;
   onSearchChange: (value: string) => void;
 }
@@ -16,7 +19,9 @@ export default function AuditFilters({
   statusFilter, onStatusChange, 
   typeFilter, onTypeChange,
   siteFilter, onSiteChange, 
-  sitesList, searchQuery, onSearchChange 
+  projectFilter, onProjectChange,
+  sitesList, projectsList,
+  searchQuery, onSearchChange 
 }: AuditFiltersProps) {
   return (
     <div className="filter-bar">
@@ -29,13 +34,17 @@ export default function AuditFilters({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <select className="form-input" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} style={{ width: '180px' }}>
+      <select className="form-input" value={projectFilter} onChange={(e) => onProjectChange(e.target.value)} style={{ width: '180px' }}>
+        <option value="All">All Projects</option>
+        {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+      </select>
+      <select className="form-input" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} style={{ width: '150px' }}>
         <option value="All">All Statuses</option>
         <option value="Open">Open</option>
         <option value="Actions Pending">Actions Pending</option>
         <option value="Closed">Closed</option>
       </select>
-      <select className="form-input" value={typeFilter} onChange={(e) => onTypeChange(e.target.value)} style={{ width: '180px' }}>
+      <select className="form-input" value={typeFilter} onChange={(e) => onTypeChange(e.target.value)} style={{ width: '150px' }}>
         <option value="All">All Types</option>
         <option value="Internal">Internal</option>
         <option value="External">External</option>

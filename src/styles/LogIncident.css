@@ -111,3 +111,23 @@
 .pt-16 { padding-top: 16px; }
 
 
+/* Victim / Witness rows — replaces inline grid-template-columns override */
+.victim-row {
+  display: grid;
+  grid-template-columns: 2fr 2fr 2fr auto;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.victim-row-contact,
+.witness-row-contact {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Photo upload rows — replaces inline flex:1 wrappers */
+.photo-upload-file,
+.photo-upload-caption {
+  flex: 1;
+}

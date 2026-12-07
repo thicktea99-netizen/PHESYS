@@ -7,9 +7,8 @@ import AuditStats from '../components/audits/AuditStats';
 import AuditFilters from '../components/audits/AuditFilters';
 import AuditTable from '../components/audits/AuditTable';
 import Pagination from '../components/Pagination';
-import '../styles/Incidents.css';
-
 import { useDebounce } from '../lib/useDebounce';
+import '../styles/Incidents.css';
 
 interface Audit {
   id: string;
@@ -26,25 +25,35 @@ interface Audit {
 export default function Audits() {
   const [audits, setAudits] = useState<Audit[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
   const [totalFindings, setTotalFindings] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 20;
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 20;
-
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchAudits();
     fetchSites();
+    fetchProjects();
     fetchFindingsCount();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchAudits = async () => {
     try {
@@ -69,8 +78,13 @@ export default function Audits() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const fetchFindingsCount = async () => {
@@ -103,12 +117,17 @@ export default function Audits() {
     const matchesStatus = statusFilter === 'All' || audit.status === statusFilter;
     const matchesType = typeFilter === 'All' || audit.audit_type === typeFilter;
     const matchesSite = siteFilter === 'All' || audit.site === siteFilter;
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === audit.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
     const matchesSearch = debouncedSearch === '' || 
       audit.title.toLowerCase().includes(debouncedSearch.toLowerCase());
-    return matchesStatus && matchesType && matchesSite && matchesSearch;
+    return matchesStatus && matchesType && matchesSite && matchesProject && matchesSearch;
   });
-
-  
 
   // Stats
   const total = audits.length;
@@ -134,7 +153,13 @@ export default function Audits() {
         onTypeChange={setTypeFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

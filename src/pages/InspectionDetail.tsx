@@ -24,7 +24,7 @@ export default function InspectionDetail() {
         .from('inspections')
         .select('*, inspection_findings(*, inspection_finding_photos(*))')
         .eq('id', id)
-        .single();
+        .single(); 
 
       if (inspError) throw inspError;
       

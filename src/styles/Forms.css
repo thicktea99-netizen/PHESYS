@@ -146,6 +146,53 @@
   margin-bottom: 8px;
 }
 
+.input-error {
+  border-color: #dc2626;
+}
+
+.input-error:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+
+.error-message {
+  color: #dc2626;
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+/* Hazard / Photo row layout (replaces inline styles in LogHazard.tsx) */
+
+.risk-score-display {
+  font-weight: 600;
+  text-align: center;
+}
+
+.photo-actions-row {
+  margin-bottom: 12px;
+}
+
+.photo-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.photo-row-label {
+  flex: 1;
+}
+
+.photo-caption-input {
+  flex: 1;
+  font-size: 0.75rem;
+}
+
+.loading-state {
+  padding: 40px;
+  text-align: center;
+  color: var(--text-muted);
+}
 
 
 @media (max-width: 1024px) {

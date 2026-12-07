@@ -24,20 +24,32 @@ interface Incident {
 export default function Incidents() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
   
   const [statusFilter, setStatusFilter] = useState('All');
   const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchIncidents();
     fetchSites();
+    fetchProjects();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchIncidents = async () => {
     try {
@@ -62,8 +74,13 @@ export default function Incidents() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
@@ -74,29 +91,33 @@ export default function Incidents() {
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this incident?")) return;
     
-    // 1. Remove from UI immediately
     const originalIncidents = [...incidents];
     setIncidents(incidents.filter(i => i.id !== id));
     
-    // 2. Delete from Supabase
     try {
       const { error } = await supabase.from('incidents').delete().eq('id', id);
       if (error) throw error;
     } catch (error: any) {
-      // 3. Revert if it fails
       setIncidents(originalIncidents);
       alert("Failed to delete: " + error.message);
     }
   };
 
-  // Filter logic (uses debouncedSearch)
+  // Filter logic
   const filteredIncidents = incidents.filter(inc => {
     const matchesStatus = statusFilter === 'All' || inc.status === statusFilter;
     const matchesSite = siteFilter === 'All' || (inc.site && inc.site === siteFilter);
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === inc.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
     const matchesSearch = debouncedSearch === '' || 
       inc.incident_type.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       (inc.area && inc.area.toLowerCase().includes(debouncedSearch.toLowerCase()));
-    return matchesStatus && matchesSite && matchesSearch;
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
 
   // Stats
@@ -122,7 +143,13 @@ export default function Incidents() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

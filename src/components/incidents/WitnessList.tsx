@@ -1,59 +1,61 @@
 // src/components/incidents/WitnessList.tsx
 import { Plus, Trash2 } from 'lucide-react';
-
-export interface Witness {
-  id: number;
-  name: string;
-  contact: string;
-  statement: string;
-}
+import { useFieldArray, type UseFormRegister, type Control, type FieldErrors } from 'react-hook-form';
+import type { IncidentFormInput } from '../../lib/schemas/incident.schema';
 
 interface WitnessListProps {
-  witnesses: Witness[];
-  onAdd: () => void;
-  onRemove: (id: number) => void;
-  onUpdate: (id: number, field: keyof Witness, value: string) => void;
+  register: UseFormRegister<IncidentFormInput>;
+  control: Control<IncidentFormInput>;
+  errors: FieldErrors<IncidentFormInput>;
 }
 
-export default function WitnessList({ witnesses, onAdd, onRemove, onUpdate }: WitnessListProps) {
+export default function WitnessList({ register, control, errors }: WitnessListProps) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'witnesses',
+  });
+
+  const handleAdd = () => {
+    append({ id: Date.now(), name: '', contact: '', statement: '' });
+  };
+
   return (
     <div className="witness-container">
       <div className="witness-header">
         <h4>Witnesses</h4>
-        <button type="button" onClick={onAdd} className="btn-secondary btn-small">
+        <button type="button" onClick={handleAdd} className="btn-secondary btn-small">
           <Plus size={14} /> Add Witness
         </button>
       </div>
 
-      {witnesses.length === 0 && <p className="no-witnesses">No witnesses added yet.</p>}
+      {fields.length === 0 && <p className="no-witnesses">No witnesses added yet.</p>}
 
-      {witnesses.map((witness) => (
-        <div key={witness.id} className="witness-row">
+      {fields.map((field, index) => (
+        <div key={field.id} className="witness-row">
           <input
             type="text"
             className="form-input"
             placeholder="Name"
-            value={witness.name}
-            onChange={(e) => onUpdate(witness.id, 'name', e.target.value)}
+            {...register(`witnesses.${index}.name`)}
           />
-          <input
-            type="tel"
-            className="form-input"
-            placeholder="10-digit Contact"
-            value={witness.contact}
-            onChange={(e) => {
-              const val = e.target.value.replace(/\D/g, '');
-              if (val.length <= 10) onUpdate(witness.id, 'contact', val);
-            }}
-          />
+          <div className="witness-row-contact">
+            <input
+              type="tel"
+              className={`form-input ${errors.witnesses?.[index]?.contact ? 'input-error' : ''}`}
+              placeholder="10-digit Contact"
+              {...register(`witnesses.${index}.contact`)}
+            />
+            {errors.witnesses?.[index]?.contact && (
+              <p className="error-message">{errors.witnesses[index]?.contact?.message}</p>
+            )}
+          </div>
           <input
             type="text"
             className="form-input"
             placeholder="Brief statement"
-            value={witness.statement}
-            onChange={(e) => onUpdate(witness.id, 'statement', e.target.value)}
+            {...register(`witnesses.${index}.statement`)}
           />
-          <button type="button" onClick={() => onRemove(witness.id)} className="btn-icon danger">
+          <button type="button" onClick={() => remove(index)} className="btn-icon danger">
             <Trash2 size={18} />
           </button>
         </div>

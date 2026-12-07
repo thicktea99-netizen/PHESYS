@@ -20,6 +20,7 @@ import Permits from './pages/Permits';
 import LogPermit from './pages/LogPermit';
 import PpeChecks from './pages/PpeChecks';
 import LogPpeCheck from './pages/LogPpeCheck';
+import PpeCheckDetail from './pages/PpeCheckDetail';
 import Compliance from './pages/Compliance';
 import LogCompliance from './pages/LogCompliance';
 import EditCompliance from './pages/EditCompliance';
@@ -111,7 +112,12 @@ function App() {
               <Route path="/permits/:id" element={<LogPermit />} />
 
               {/* PPE Checks */}
-              <Route path="/ppe-checks" element={<PpeChecks />} />
+              <Route path="/ppe-checks" element={<PpeChecks />} 
+              />
+
+              <Route path="/ppe-checks/:id" element={<PpeCheckDetail />} 
+              />
+
               <Route path="/ppe-checks/new" element={<LogPpeCheck />} />
 
               {/* Compliance */}

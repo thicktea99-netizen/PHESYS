@@ -6,12 +6,9 @@ import { supabase } from '../lib/supabase';
 import EquipmentStats from '../components/equipment/EquipmentStats';
 import EquipmentFilters from '../components/equipment/EquipmentFilters';
 import EquipmentTable from '../components/equipment/EquipmentTable';
-import '../styles/Incidents.css';
-
 import Pagination from '../components/Pagination';
-
 import { useDebounce } from '../lib/useDebounce';
-
+import '../styles/Incidents.css';
 
 interface Equipment {
   id: string;
@@ -27,21 +24,32 @@ interface Equipment {
 export default function Equipment() {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
-  
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [siteFilter, setSiteFilter] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
+  
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchEquipment();
     fetchSites();
+    fetchProjects();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchEquipment = async () => {
     try {
@@ -66,8 +74,13 @@ export default function Equipment() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
@@ -94,13 +107,18 @@ export default function Equipment() {
   const filteredEquipment = equipment.filter(item => {
     const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
     const matchesSite = siteFilter === 'All' || item.site === siteFilter;
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === item.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
     const matchesSearch = debouncedSearch === '' || 
       item.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       item.type.toLowerCase().includes(debouncedSearch.toLowerCase());
-    return matchesStatus && matchesSite && matchesSearch;
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
-
-  
 
   // Stats
   const total = equipment.length;
@@ -130,7 +148,13 @@ export default function Equipment() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />

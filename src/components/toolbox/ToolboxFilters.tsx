@@ -6,14 +6,19 @@ interface ToolboxFiltersProps {
   categoriesList: string[];
   siteFilter: string;
   onSiteChange: (value: string) => void;
+  projectFilter: string;
+  onProjectChange: (value: string) => void;
   sitesList: { id: string, name: string }[];
+  projectsList: { id: string, project_name: string }[];
   searchQuery: string;
   onSearchChange: (value: string) => void;
 }
 
 export default function ToolboxFilters({ 
   categoryFilter, onCategoryChange, categoriesList,
-  siteFilter, onSiteChange, sitesList,
+  siteFilter, onSiteChange, 
+  projectFilter, onProjectChange,
+  sitesList, projectsList,
   searchQuery, onSearchChange 
 }: ToolboxFiltersProps) {
   return (
@@ -27,7 +32,11 @@ export default function ToolboxFilters({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <select className="form-input" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} style={{ width: '180px' }}>
+      <select className="form-input" value={projectFilter} onChange={(e) => onProjectChange(e.target.value)} style={{ width: '180px' }}>
+        <option value="All">All Projects</option>
+        {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
+      </select>
+      <select className="form-input" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} style={{ width: '160px' }}>
         <option value="All">All Categories</option>
         {categoriesList.map(cat => <option key={cat} value={cat}>{cat}</option>)}
       </select>

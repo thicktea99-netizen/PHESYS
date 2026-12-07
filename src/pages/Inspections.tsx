@@ -6,10 +6,9 @@ import { supabase } from '../lib/supabase';
 import InspectionStats from '../components/inspections/InspectionStats';
 import InspectionFilters from '../components/inspections/InspectionFilters';
 import InspectionTable from '../components/inspections/InspectionTable';
-import '../styles/Incidents.css';
 import Pagination from '../components/Pagination';
-
 import { useDebounce } from '../lib/useDebounce';
+import '../styles/Incidents.css';
 
 interface Inspection {
   id: string;
@@ -24,23 +23,34 @@ interface Inspection {
 export default function Inspections() {
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
+  const [sitesList, setSitesList] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [filteredSites, setFilteredSites] = useState<{ id: string, name: string, project_id: string }[]>([]);
+  const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
   const [totalFindings, setTotalFindings] = useState(0);
-  
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [siteFilter, setSiteFilter] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 20;
-
+  
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [siteFilter, setSiteFilter] = useState('All');
+  const [projectFilter, setProjectFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     fetchInspections();
     fetchSites();
+    fetchProjects();
     fetchFindingsCount();
   }, [page]);
+
+  useEffect(() => {
+    if (projectFilter === 'All') {
+      setFilteredSites(sitesList);
+    } else {
+      setFilteredSites(sitesList.filter(s => s.project_id === projectFilter));
+    }
+  }, [projectFilter, sitesList]);
 
   const fetchInspections = async () => {
     try {
@@ -65,8 +75,13 @@ export default function Inspections() {
   };
 
   const fetchSites = async () => {
-    const { data } = await supabase.from('sites').select('id, name').eq('status', 'active');
+    const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
     if (data) setSitesList(data);
+  };
+
+  const fetchProjects = async () => {
+    const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
+    if (data) setProjectsList(data);
   };
 
   const fetchFindingsCount = async () => {
@@ -98,13 +113,18 @@ export default function Inspections() {
   const filteredInspections = inspections.filter(insp => {
     const matchesStatus = statusFilter === 'All' || insp.status === statusFilter;
     const matchesSite = siteFilter === 'All' || insp.site === siteFilter;
+    
+    let matchesProject = true;
+    if (projectFilter !== 'All') {
+      const site = sitesList.find(s => s.name === insp.site);
+      matchesProject = site?.project_id === projectFilter;
+    }
+    
     const matchesSearch = debouncedSearch === '' || 
       insp.inspection_type.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
       (insp.area && insp.area.toLowerCase().includes(debouncedSearch.toLowerCase()));
-    return matchesStatus && matchesSite && matchesSearch;
+    return matchesStatus && matchesSite && matchesProject && matchesSearch;
   });
-
-  
 
   // Stats
   const total = inspections.length;
@@ -128,7 +148,13 @@ export default function Inspections() {
         onStatusChange={setStatusFilter}
         siteFilter={siteFilter}
         onSiteChange={setSiteFilter}
-        sitesList={sitesList}
+        projectFilter={projectFilter}
+        onProjectChange={(value) => {
+          setProjectFilter(value);
+          setSiteFilter('All');
+        }}
+        sitesList={filteredSites}
+        projectsList={projectsList}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
