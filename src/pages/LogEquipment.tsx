@@ -2,7 +2,10 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Paperclip } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
+import { equipmentSchema, type EquipmentFormInput, type EquipmentFormValues } from '../lib/schemas/equipment.schema';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
@@ -10,24 +13,32 @@ export default function LogEquipment() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [name, setName] = useState('');
-  const [type, setType] = useState('');
-  const [serialNumber, setSerialNumber] = useState('');
-  const [site, setSite] = useState('');
-  const [status, setStatus] = useState('In Service');
-  
-  const [assignedToName, setAssignedToName] = useState('');
-  const [assignedToRole, setAssignedToRole] = useState('');
-  const [assignedToContact, setAssignedToContact] = useState('');
-  
-  const [lastInspectionDate, setLastInspectionDate] = useState('');
-  const [nextInspectionDue, setNextInspectionDue] = useState('');
-  
-  const [notes, setNotes] = useState('');
   const [existingFile, setExistingFile] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [loading, setLoading] = useState(!!id);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<EquipmentFormInput, unknown, EquipmentFormValues>({
+    resolver: zodResolver(equipmentSchema),
+    defaultValues: {
+      name: '',
+      type: undefined,
+      serialNumber: '',
+      site: '',
+      status: 'In Service',
+      assignedToName: '',
+      assignedToRole: '',
+      assignedToContact: '',
+      lastInspectionDate: '',
+      nextInspectionDue: '',
+      notes: '',
+    },
+  });
 
   useEffect(() => {
     const fetchSites = async () => {
@@ -42,37 +53,30 @@ export default function LogEquipment() {
     try {
       const { data, error } = await supabase.from('equipment').select('*').eq('id', id).single();
       if (error) throw error;
-      
-      setName(data.name || '');
-      setType(data.type || '');
-      setSerialNumber(data.serial_number || '');
-      setSite(data.site || '');
-      setStatus(data.status || 'In Service');
-      setAssignedToName(data.assigned_to_name || '');
-      setAssignedToRole(data.assigned_to_role || '');
-      setAssignedToContact(data.assigned_to_contact || '');
-      setLastInspectionDate(data.last_inspection_date || '');
-      setNextInspectionDue(data.next_inspection_due || '');
-      setNotes(data.notes || '');
+
+      reset({
+        name: data.name || '',
+        type: (data.type || undefined) as EquipmentFormInput['type'],
+        serialNumber: data.serial_number || '',
+        site: data.site || '',
+        status: (data.status || 'In Service') as EquipmentFormInput['status'],
+        assignedToName: data.assigned_to_name || '',
+        assignedToRole: data.assigned_to_role || '',
+        assignedToContact: data.assigned_to_contact || '',
+        lastInspectionDate: data.last_inspection_date || '',
+        nextInspectionDue: data.next_inspection_due || '',
+        notes: data.notes || '',
+      });
       setExistingFile(data.photo_url || '');
     } catch (error: any) {
-      alert("Error loading equipment: " + error.message);
+      alert('Error loading equipment: ' + error.message);
       navigate('/equipment');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSave = async () => {
-    if (!name || !type) {
-      alert("Please fill in required fields: Equipment Name and Type.");
-      return;
-    }
-    if (assignedToContact && assignedToContact.length !== 10) {
-      alert("Assigned person contact must be exactly 10 digits.");
-      return;
-    }
-
+  const onSubmit = async (values: EquipmentFormValues) => {
     try {
       let photoUrl = existingFile;
       if (selectedFile) {
@@ -85,11 +89,18 @@ export default function LogEquipment() {
       }
 
       const payload = {
-        name, type, serial_number: serialNumber, site, status,
-        assigned_to_name: assignedToName, assigned_to_role: assignedToRole, assigned_to_contact: assignedToContact,
-        last_inspection_date: lastInspectionDate || null,
-        next_inspection_due: nextInspectionDue || null,
-        photo_url: photoUrl, notes
+        name: values.name,
+        type: values.type,
+        serial_number: values.serialNumber ?? null,
+        site: values.site ?? null,
+        status: values.status,
+        assigned_to_name: values.assignedToName ?? null,
+        assigned_to_role: values.assignedToRole ?? null,
+        assigned_to_contact: values.assignedToContact ?? null,
+        last_inspection_date: values.lastInspectionDate ?? null,
+        next_inspection_due: values.nextInspectionDue ?? null,
+        photo_url: photoUrl || null,
+        notes: values.notes ?? null,
       };
 
       if (!id) {
@@ -98,38 +109,54 @@ export default function LogEquipment() {
         await supabase.from('audit_logs').insert([{
           module: 'Equipment',
           action: 'Registered Equipment',
-          reference: name
+          reference: values.name,
         }]);
       } else {
         const { error } = await supabase.from('equipment').update(payload).eq('id', id);
         if (error) throw error;
       }
 
-      alert("Equipment saved successfully!");
+      alert('Equipment saved successfully!');
       navigate('/equipment');
     } catch (error: any) {
-      alert("Error saving equipment: " + error.message);
+      alert('Error saving equipment: ' + error.message);
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}>Loading...</div>;
+  if (loading) return <div className="loading-state">Loading...</div>;
 
   return (
     <div>
       <div className="page-header">
         <div className="header-left">
           <Link to="/equipment" className="back-link"><ArrowLeft size={24} /></Link>
-          <div><h1>{id ? 'Edit Equipment' : 'Register Equipment'}</h1><p className="page-subtitle">Add a new tool, plant, or vehicle to the register.</p></div>
+          <div>
+            <h1>{id ? 'Edit Equipment' : 'Register Equipment'}</h1>
+            <p className="page-subtitle">Add a new tool, plant, or vehicle to the register.</p>
+          </div>
         </div>
       </div>
 
-      <div className="form-card">
+      <form className="form-card" onSubmit={handleSubmit(onSubmit)} noValidate>
         <h3 className="form-section-title">1. Equipment Details</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Equipment Name *</label><input type="text" className="form-input" placeholder="e.g., Makita Angle Grinder" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Equipment Name *</label>
+            <input
+              type="text"
+              className={`form-input ${errors.name ? 'input-error' : ''}`}
+              placeholder="e.g., Makita Angle Grinder"
+              {...register('name')}
+            />
+            {errors.name && <p className="error-message">{errors.name.message}</p>}
+          </div>
+
           <div className="form-group">
             <label>Equipment Type *</label>
-            <select className="form-input" value={type} onChange={(e) => setType(e.target.value)}>
+            <select
+              className={`form-input ${errors.type ? 'input-error' : ''}`}
+              {...register('type')}
+            >
               <option value="">Select Type...</option>
               <option value="Power Tool">Power Tool</option>
               <option value="Hand Tool">Hand Tool</option>
@@ -137,18 +164,25 @@ export default function LogEquipment() {
               <option value="Lifting Gear">Lifting Gear</option>
               <option value="Vehicle">Vehicle</option>
             </select>
+            {errors.type && <p className="error-message">{errors.type.message}</p>}
           </div>
-          <div className="form-group"><label>Serial / Asset Number</label><input type="text" className="form-input" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
+
+          <div className="form-group">
+            <label>Serial / Asset Number</label>
+            <input type="text" className="form-input" {...register('serialNumber')} />
+          </div>
+
           <div className="form-group">
             <label>Site</label>
-            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+            <select className="form-input" {...register('site')}>
               <option value="">Select Site...</option>
               {sitesList.map((s) => (<option key={s.id} value={s.name}>{s.name}</option>))}
             </select>
           </div>
+
           <div className="form-group">
             <label>Status</label>
-            <select className="form-input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select className="form-input" {...register('status')}>
               <option value="In Service">In Service</option>
               <option value="Damaged">Damaged</option>
               <option value="Under Repair">Under Repair</option>
@@ -159,39 +193,81 @@ export default function LogEquipment() {
 
         <h3 className="form-section-title mt-32">2. Assigned To (Optional)</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Person Name</label><input type="text" className="form-input" value={assignedToName} onChange={(e) => setAssignedToName(e.target.value)} /></div>
-          <div className="form-group"><label>Role / Company</label><input type="text" className="form-input" value={assignedToRole} onChange={(e) => setAssignedToRole(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Person Name</label>
+            <input type="text" className="form-input" {...register('assignedToName')} />
+          </div>
+
+          <div className="form-group">
+            <label>Role / Company</label>
+            <input type="text" className="form-input" {...register('assignedToRole')} />
+          </div>
+
           <div className="form-group">
             <label>Contact Number</label>
-            <input type="tel" className="form-input" placeholder="10-digit Contact" value={assignedToContact} onChange={(e) => {
-              const numericValue = e.target.value.replace(/\D/g, '');
-              if (numericValue.length <= 10) setAssignedToContact(numericValue);
-            }} />
+            <input
+              type="tel"
+              className={`form-input ${errors.assignedToContact ? 'input-error' : ''}`}
+              placeholder="10-digit Contact"
+              {...register('assignedToContact')}
+            />
+            {errors.assignedToContact && <p className="error-message">{errors.assignedToContact.message}</p>}
           </div>
         </div>
 
         <h3 className="form-section-title mt-32">3. Inspection Dates</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Last Inspection Date</label><input type="date" className="form-input" value={lastInspectionDate} onChange={(e) => setLastInspectionDate(e.target.value)} /></div>
-          <div className="form-group"><label>Next Inspection Due</label><input type="date" className="form-input" value={nextInspectionDue} onChange={(e) => setNextInspectionDue(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Last Inspection Date</label>
+            <input
+              type="date"
+              className={`form-input ${errors.lastInspectionDate ? 'input-error' : ''}`}
+              {...register('lastInspectionDate')}
+            />
+            {errors.lastInspectionDate && <p className="error-message">{errors.lastInspectionDate.message}</p>}
+          </div>
+
+          <div className="form-group">
+            <label>Next Inspection Due</label>
+            <input
+              type="date"
+              className={`form-input ${errors.nextInspectionDue ? 'input-error' : ''}`}
+              {...register('nextInspectionDue')}
+            />
+            {errors.nextInspectionDue && <p className="error-message">{errors.nextInspectionDue.message}</p>}
+          </div>
         </div>
 
         <h3 className="form-section-title mt-32">4. Photo & Notes</h3>
-        {existingFile && <div className="mb-12"><a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Photo</a></div>}
+        {existingFile && (
+          <div className="mb-12">
+            <a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Photo</a>
+          </div>
+        )}
         <div className="upload-container">
-          <input type="file" id="equip-file" className="hidden-input" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} />
+          <input
+            type="file"
+            id="equip-file"
+            className="hidden-input"
+            onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)}
+          />
           <label htmlFor="equip-file" className="upload-label">
             <Paperclip size={24} color="var(--text-muted)" />
-            <span className="upload-text">{selectedFile ? selectedFile.name : "Upload New Photo / Certificate"}</span>
+            <span className="upload-text">{selectedFile ? selectedFile.name : 'Upload New Photo / Certificate'}</span>
           </label>
         </div>
-        <div className="form-group mt-16"><label>Notes</label><textarea className="form-input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}></textarea></div>
-      </div>
+        <div className="form-group mt-16">
+          <label>Notes</label>
+          <textarea className="form-input" rows={3} {...register('notes')} />
+        </div>
 
-      <div className="sticky-action-bar">
-        <Link to="/equipment" className="btn-secondary">Cancel</Link>
-        <button className="btn-primary" onClick={handleSave}>Save Equipment</button>
-      </div>
+        <div className="sticky-action-bar">
+          <Link to="/equipment" className="btn-secondary">Cancel</Link>
+          <button type="submit" className="btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : 'Save Equipment'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // src/components/compliance/ComplianceTable.tsx
-import { Trash2, RefreshCw } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {useNavigate} from 'react-router-dom';
 
 interface Compliance {

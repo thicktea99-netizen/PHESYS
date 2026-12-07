@@ -56,7 +56,7 @@ export default function LogIncident() {
   });
 
   const incidentType = watch('incidentType');
-  const severity = watch('severity');
+  // const severity = watch('severity');
   const reportedToRegulator = watch('reportedToRegulator');
 
   useEffect(() => {

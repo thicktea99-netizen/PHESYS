@@ -1,61 +1,90 @@
 // src/components/inspectionFindings/FindingCard.tsx
 import { Plus, Trash2, Paperclip } from 'lucide-react';
-
-export interface PhotoFile {
-  id: number;
-  file: File | null;
-  caption: string;
-}
-
-export interface Finding {
-  id: number;
-  findingType: string;
-  description: string;
-  severity: string;
-  immediateAction: string;
-  requiresCapa: boolean;
-  photos: PhotoFile[];
-}
+import {
+  useFieldArray,
+  type UseFormRegister,
+  type Control,
+  type FieldErrors,
+} from 'react-hook-form';
+import type { InspectionFormInput } from '../../lib/schemas/inspection.schema'; 
 
 interface FindingCardProps {
-  finding: Finding;
   index: number;
-  onUpdate: (id: number, field: keyof Finding, value: any) => void;
-  onRemove: (id: number) => void;
-  onAddPhoto: (findingId: number) => void;
-  onRemovePhoto: (findingId: number, photoId: number) => void;
-  onUpdatePhoto: (findingId: number, photoId: number, field: keyof PhotoFile, value: any) => void;
+  control: Control<InspectionFormInput>;
+  register: UseFormRegister<InspectionFormInput>;
+  errors: FieldErrors<InspectionFormInput>;
+  findingTypes: { id: string, option_value: string }[];
+  files: Record<number, File | null>;
+  setFiles: React.Dispatch<React.SetStateAction<Record<number, File | null>>>;
+  onRemove: (index: number) => void;
 }
 
-export default function FindingCard({ finding, index, onUpdate, onRemove, onAddPhoto, onRemovePhoto, onUpdatePhoto }: FindingCardProps) {
+export default function FindingCard({
+  index,
+  control,
+  register,
+  errors,
+  findingTypes,
+  files,
+  setFiles,
+  onRemove,
+}: FindingCardProps) {
+  const {
+    fields: photoFields,
+    append: appendPhoto,
+    remove: removePhoto,
+  } = useFieldArray({
+    control,
+    name: `findings.${index}.photos`,
+  });
+
+  const handleAddPhoto = () => {
+    const photo = { id: Date.now(), caption: '' };
+    appendPhoto(photo);
+    setFiles((prev) => ({ ...prev, [photo.id]: null }));
+  };
+
+  const handleRemovePhoto = (photoIndex: number) => {
+    const photoId = photoFields[photoIndex]?.id;
+    removePhoto(photoIndex);
+    if (photoId !== undefined) {
+      setFiles((prev) => {
+        const next = { ...prev };
+        delete next[photoId];
+        return next;
+      });
+    }
+  };
+
   return (
     <div className="finding-card">
       <div className="finding-card-header">
         <h4>Finding #{index + 1}</h4>
-        <button type="button" onClick={() => onRemove(finding.id)} className="btn-icon danger">
+        <button type="button" onClick={() => onRemove(index)} className="btn-icon danger">
           <Trash2 size={16} />
         </button>
       </div>
 
       <div className="form-grid">
         <div className="form-group">
-          <label>Finding Type</label>
-          <select className="form-input" value={finding.findingType} onChange={(e) => onUpdate(finding.id, 'findingType', e.target.value)}>
+          <label>Finding Type *</label>
+          <select
+            className={`form-input ${errors.findings?.[index]?.findingType ? 'input-error' : ''}`}
+            {...register(`findings.${index}.findingType`)}
+          >
             <option value="">Select...</option>
-            <option value="Scaffold">Scaffold</option>
-            <option value="PPE">PPE</option>
-            <option value="Housekeeping">Housekeeping</option>
-            <option value="Fire">Fire</option>
-            <option value="Electrical">Electrical</option>
-            <option value="Excavation">Excavation</option>
-            <option value="Access / Egress">Access / Egress</option>
-            <option value="Plant & Equipment">Plant & Equipment</option>
-            <option value="Environment">Environment</option>
+            {findingTypes.map((t) => (
+              <option key={t.id} value={t.option_value}>{t.option_value}</option>
+            ))}
           </select>
+          {errors.findings?.[index]?.findingType && (
+            <p className="error-message">{errors.findings[index]?.findingType?.message}</p>
+          )}
         </div>
+
         <div className="form-group">
           <label>Severity</label>
-          <select className="form-input" value={finding.severity} onChange={(e) => onUpdate(finding.id, 'severity', e.target.value)}>
+          <select className="form-input" {...register(`findings.${index}.severity`)}>
             <option value="Low">Low</option>
             <option value="Medium">Medium</option>
             <option value="High">High</option>
@@ -63,55 +92,79 @@ export default function FindingCard({ finding, index, onUpdate, onRemove, onAddP
             <option value="Catastrophic">Catastrophic</option>
           </select>
         </div>
+
         <div className="form-group span-2">
-          <label>Description</label>
-          <input type="text" className="form-input" placeholder="What did you find?" value={finding.description} onChange={(e) => onUpdate(finding.id, 'description', e.target.value)} />
+          <label>Description *</label>
+          <input
+            type="text"
+            className={`form-input ${errors.findings?.[index]?.description ? 'input-error' : ''}`}
+            placeholder="What did you find?"
+            {...register(`findings.${index}.description`)}
+          />
+          {errors.findings?.[index]?.description && (
+            <p className="error-message">{errors.findings[index]?.description?.message}</p>
+          )}
         </div>
+
         <div className="form-group span-2">
           <label>Immediate Action Taken</label>
-          <input type="text" className="form-input" placeholder="e.g., Stopped work, informed foreman" value={finding.immediateAction} onChange={(e) => onUpdate(finding.id, 'immediateAction', e.target.value)} />
+          <input
+            type="text"
+            className="form-input"
+            placeholder="e.g., Stopped work, informed foreman"
+            {...register(`findings.${index}.immediateAction`)}
+          />
         </div>
       </div>
 
       <div className="finding-footer">
         <div className="checkbox-group">
-          <input type="checkbox" id={`capa-${finding.id}`} checked={finding.requiresCapa} onChange={(e) => onUpdate(finding.id, 'requiresCapa', e.target.checked)} />
-          <label htmlFor={`capa-${finding.id}`} className={finding.requiresCapa ? 'text-danger' : ''}>Requires CAPA Action</label>
+          <input
+            type="checkbox"
+            id={`capa-${index}`}
+            {...register(`findings.${index}.requiresCapa`)}
+          />
+          <label htmlFor={`capa-${index}`}>Requires CAPA Action</label>
         </div>
       </div>
 
-      {/* Photos for this finding */}
-      <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Photos ({finding.photos.length})</span>
-          <button type="button" onClick={() => onAddPhoto(finding.id)} className="btn-secondary btn-small" style={{ padding: '4px 8px', fontSize: '0.7rem' }}>
+      <div className="finding-photos-section">
+        <div className="finding-photos-header">
+          <span className="finding-photos-label">Photos ({photoFields.length})</span>
+          <button
+            type="button"
+            onClick={handleAddPhoto}
+            className="btn-secondary btn-small finding-add-photo-btn"
+          >
             <Plus size={12} /> Add Photo
           </button>
         </div>
-        
-        {finding.photos.map((photo) => (
-          <div key={photo.id} style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
+
+        {photoFields.map((photo, photoIndex) => (
+          <div key={photo.id} className="finding-photo-row">
             <input
               type="file"
-              id={`photo-${finding.id}-${photo.id}`}
+              id={`photo-${index}-${photo.id}`}
               className="hidden-input"
               onChange={(e) => {
                 const file = e.target.files ? e.target.files[0] : null;
-                onUpdatePhoto(finding.id, photo.id, 'file', file);
+                setFiles((prev) => ({ ...prev, [photo.id]: file }));
               }}
             />
-            <label htmlFor={`photo-${finding.id}-${photo.id}`} className="file-upload-label" style={{ flex: 1 }}>
-              <Paperclip size={14} /> {photo.file ? photo.file.name : "Select Photo"}
+            <label htmlFor={`photo-${index}-${photo.id}`} className="file-upload-label finding-photo-label">
+              <Paperclip size={14} /> {files[photo.id]?.name || 'Select Photo'}
             </label>
             <input
               type="text"
-              className="form-input"
+              className="form-input finding-photo-caption"
               placeholder="Caption"
-              value={photo.caption}
-              onChange={(e) => onUpdatePhoto(finding.id, photo.id, 'caption', e.target.value)}
-              style={{ flex: 1, fontSize: '0.75rem' }}
+              {...register(`findings.${index}.photos.${photoIndex}.caption`)}
             />
-            <button type="button" onClick={() => onRemovePhoto(finding.id, photo.id)} className="btn-icon danger">
+            <button
+              type="button"
+              onClick={() => handleRemovePhoto(photoIndex)}
+              className="btn-icon danger"
+            >
               <Trash2 size={14} />
             </button>
           </div>

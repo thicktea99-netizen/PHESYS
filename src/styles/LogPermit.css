@@ -23,3 +23,35 @@
 .checkbox-row input[type="checkbox"] {
   accent-color: var(--primary);
 }
+
+/* Authorization sub-section headings */
+.auth-sub-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+/* SIMOPs conditional block (replaces inline styles in LogPermit.tsx) */
+.simops-section {
+  padding: 16px;
+  background-color: #fefce8;
+  border-radius: 8px;
+  border: 1px solid #fef08a;
+}
+
+/* Emergency checkbox row (replaces inline styles) */
+.emergency-checkbox-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+/* Inline checkbox labels (replaces inline styles) */
+.inline-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+

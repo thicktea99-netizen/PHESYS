@@ -123,3 +123,12 @@
   font-size: 0.75rem;
   color: var(--text-muted);
 }
+
+.alert-empty {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.alert-item-clickable {
+  cursor: pointer;
+}

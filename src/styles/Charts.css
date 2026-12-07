@@ -39,6 +39,17 @@
   margin-bottom: 32px;
 }
 
+.chart-body {
+  width: 100%;
+  height: 280px;
+}
+
+.chart-empty {
+  text-align: center;
+  padding-top: 100px;
+  color: var(--text-muted);
+}
+
 /* Make it responsive for smaller screens */
 @media (max-width: 1024px) {
   .charts-row {

@@ -2,59 +2,83 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { Link, useSearchParams, useParams, useNavigate } from 'react-router-dom';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
+import { riskAssessmentSchema, type RiskAssessmentFormInput, type RiskAssessmentFormValues } from '../lib/schemas/riskAssessment.schema';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 import '../styles/RiskAssessment.css';
 
-interface Hazard {
-  id: number;
-  hazard_description: string;
-  who_harmed: string;
-  consequence: string;
-  initial_likelihood: number;
-  initial_consequence: number;
-  initial_controls: string;
-  residual_likelihood: number;
-  residual_consequence: number;
-  additional_controls: string;
-  responsible_person: string;
-  target_date: string;
-}
-
-interface Step {
-  id: number;
-  step_number: number;
-  step_description: string;
-  hazards: Hazard[];
-}
+const emptyJsaHazard = () => ({ id: Date.now(), hazard_description: '', consequence: '', initial_controls: '' });
+const emptyStep = (stepNumber: number) => ({
+  id: Date.now(),
+  step_number: stepNumber,
+  step_description: '',
+  hazards: [],
+});
+const emptyRamsHazard = () => ({
+  id: Date.now(),
+  hazard_description: '',
+  who_harmed: '',
+  consequence: '',
+  initial_likelihood: 3,
+  initial_consequence: 3,
+  initial_controls: '',
+  residual_likelihood: 1,
+  residual_consequence: 3,
+  additional_controls: '',
+  responsible_person: '',
+  target_date: '',
+});
 
 export default function LogRiskAssessment() {
-  const { id } = useParams(); // If editing
+  const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  
-  // If no ID, it's a new form based on URL type. If ID, it's an edit.
-  const urlType = searchParams.get('type') || 'JSA';
-  const [assessmentType, setAssessmentType] = useState(urlType);
-  
-  // Core State
-  const [taskName, setTaskName] = useState('');
-  const [site, setSite] = useState('');
-  const [locationDetail, setLocationDetail] = useState('');
-  const [assessorName, setAssessorName] = useState('');
-  const [assessorRole, setAssessorRole] = useState('');
-  const [assessorContact, setAssessorContact] = useState('');
-  const [dateOfAssessment, setDateOfAssessment] = useState(new Date().toISOString().split('T')[0]);
-  const [reviewDate, setReviewDate] = useState('');
-  const [status, setStatus] = useState('Draft');
-  
-  // Builder State
-  const [steps, setSteps] = useState<Step[]>([]);
-  const [flatHazards, setFlatHazards] = useState<Hazard[]>([]);
-  
+
+  const urlType = (searchParams.get('type') || 'JSA') as 'JSA' | 'RAMS';
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [loading, setLoading] = useState(!!id);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<RiskAssessmentFormInput, unknown, RiskAssessmentFormValues>({
+    resolver: zodResolver(riskAssessmentSchema),
+    defaultValues: {
+      assessmentType: urlType,
+      taskName: '',
+      site: '',
+      locationDetail: '',
+      assessorName: '',
+      assessorRole: '',
+      assessorContact: '',
+      dateOfAssessment: new Date().toISOString().split('T')[0],
+      reviewDate: '',
+      status: 'Draft',
+      steps: [],
+      hazards: [],
+    },
+  });
+
+  const {
+    fields: stepFields,
+    append: appendStep,
+    remove: removeStep,
+  } = useFieldArray({ control, name: 'steps' });
+
+  const {
+    fields: ramsHazardFields,
+    append: appendRamsHazard,
+    remove: removeRamsHazard,
+  } = useFieldArray({ control, name: 'hazards' });
+
+  const assessmentType = watch('assessmentType');
 
   useEffect(() => {
     const fetchSites = async () => {
@@ -62,43 +86,77 @@ export default function LogRiskAssessment() {
       if (data) setSitesList(data);
     };
     fetchSites();
-    
-    if (id) {
-      fetchExistingData();
-    }
+    if (id) fetchExistingData();
   }, [id]);
 
   const fetchExistingData = async () => {
     try {
       const { data: raData, error } = await supabase.from('risk_assessments').select('*').eq('id', id).single();
       if (error) throw error;
-      
-      setAssessmentType(raData.assessment_type);
-      setTaskName(raData.task_name);
-      setSite(raData.site);
-      setLocationDetail(raData.location_detail || '');
-      setAssessorName(raData.assessor_name);
-      setAssessorRole(raData.assessor_role || '');
-      setAssessorContact(raData.assessor_contact || '');
-      setDateOfAssessment(raData.date_of_assessment);
-      setReviewDate(raData.review_date || '');
-      setStatus(raData.status);
+
+      const baseValues = {
+        assessmentType: (raData.assessment_type || 'JSA') as 'JSA' | 'RAMS',
+        taskName: raData.task_name || '',
+        site: raData.site || '',
+        locationDetail: raData.location_detail || '',
+        assessorName: raData.assessor_name || '',
+        assessorRole: raData.assessor_role || '',
+        assessorContact: raData.assessor_contact || '',
+        dateOfAssessment: raData.date_of_assessment || '',
+        reviewDate: raData.review_date || '',
+        status: (raData.status || 'Draft') as 'Draft' | 'Approved' | 'Expired',
+      };
 
       if (raData.assessment_type === 'JSA') {
         const { data: stepsData } = await supabase.from('ra_steps').select('*').eq('assessment_id', id).order('step_number');
-        const { data: hazardsData } = await supabase.from('ra_hazards').select('*');
-        
+
+        // N+1 fix: fetch only hazards for these steps
+        const stepIds = (stepsData || []).map(s => s.id);
+        const hazardsData = stepIds.length > 0
+          ? (await supabase.from('ra_hazards').select('*').in('step_id', stepIds)).data
+          : [];
+
         const formattedSteps = (stepsData || []).map(step => ({
-          ...step,
-          hazards: (hazardsData || []).filter(h => h.step_id === step.id)
+          id: Date.now() + Math.random(), // local UI id
+          step_number: step.step_number,
+          step_description: step.step_description,
+          hazards: (hazardsData || [])
+            .filter(h => h.step_id === step.id)
+            .map(h => ({
+              id: Date.now() + Math.random(),
+              hazard_description: h.hazard_description || '',
+              consequence: h.consequence || '',
+              initial_controls: h.initial_controls || '',
+            })),
         }));
-        setSteps(formattedSteps);
+
+        reset({ ...baseValues, steps: formattedSteps, hazards: [] });
       } else {
+        // RAMS
         const { data: stepsData } = await supabase.from('ra_steps').select('*').eq('assessment_id', id);
+        let flatHazards: any[] = [];
         if (stepsData && stepsData.length > 0) {
-          const { data: hazardsData } = await supabase.from('ra_hazards').select('*').eq('step_id', stepsData[0].id);
-          setFlatHazards(hazardsData || []);
+          const { data: hz } = await supabase.from('ra_hazards').select('*').eq('step_id', stepsData[0].id);
+          flatHazards = hz || [];
         }
+        reset({
+          ...baseValues,
+          steps: [],
+          hazards: flatHazards.map(h => ({
+            id: Date.now() + Math.random(),
+            hazard_description: h.hazard_description || '',
+            who_harmed: h.who_harmed || '',
+            consequence: h.consequence || '',
+            initial_likelihood: h.initial_likelihood ?? 3,
+            initial_consequence: h.initial_consequence ?? 3,
+            initial_controls: h.initial_controls || '',
+            residual_likelihood: h.residual_likelihood ?? 1,
+            residual_consequence: h.residual_consequence ?? 3,
+            additional_controls: h.additional_controls || '',
+            responsible_person: h.responsible_person || '',
+            target_date: h.target_date || '',
+          })),
+        });
       }
     } catch (error: any) {
       alert(error.message);
@@ -107,32 +165,150 @@ export default function LogRiskAssessment() {
     }
   };
 
-  // --- JSA HANDLERS ---
-  const addStep = () => setSteps([...steps, { id: Date.now(), step_number: steps.length + 1, step_description: '', hazards: [] }]);
-  const removeStep = (stepId: number) => setSteps(steps.filter(s => s.id !== stepId));
-  const updateStep = (stepId: number, value: string) => setSteps(steps.map(s => s.id === stepId ? { ...s, step_description: value } : s));
-  
-  const addHazardToStep = (stepId: number) => {
-    const newHazard: Hazard = { id: Date.now(), hazard_description: '', who_harmed: '', consequence: '', initial_likelihood: 3, initial_consequence: 3, initial_controls: '', residual_likelihood: 1, residual_consequence: 3, additional_controls: '', responsible_person: '', target_date: '' };
-    setSteps(steps.map(s => s.id === stepId ? { ...s, hazards: [...s.hazards, newHazard] } : s));
-  };
+  const onSubmit = async (values: RiskAssessmentFormValues) => {
+    try {
+      let assessmentId = id;
 
-  const removeHazardFromStep = (stepId: number, hazardId: number) => {
-    setSteps(steps.map(s => s.id === stepId ? { ...s, hazards: s.hazards.filter(h => h.id !== hazardId) } : s));
-  };
+      const parentPayload = {
+        task_name: values.taskName,
+        assessment_type: values.assessmentType,
+        site: values.site,
+        location_detail: values.locationDetail ?? null,
+        assessor_name: values.assessorName,
+        assessor_role: values.assessorRole ?? null,
+        assessor_contact: values.assessorContact ?? null,
+        date_of_assessment: values.dateOfAssessment,
+        review_date: values.reviewDate ?? null,
+        status: values.status,
+      };
 
-  const updateStepHazard = (stepId: number, hazardId: number, field: keyof Hazard, value: any) => {
-    setSteps(steps.map(s => s.id === stepId ? { ...s, hazards: s.hazards.map(h => h.id === hazardId ? { ...h, [field]: value } : h) } : s));
-  };
+      if (!assessmentId) {
+        const { data, error } = await supabase.from('risk_assessments').insert([parentPayload]).select().single();
+        if (error) throw error;
+        assessmentId = data.id;
+      } else {
+        const { error } = await supabase.from('risk_assessments').update(parentPayload).eq('id', assessmentId);
+        if (error) throw error;
+      }
 
-  // --- RAMS HANDLERS ---
-  const addFlatHazard = () => {
-    const newHazard: Hazard = { id: Date.now(), hazard_description: '', who_harmed: '', consequence: '', initial_likelihood: 3, initial_consequence: 3, initial_controls: '', residual_likelihood: 1, residual_consequence: 3, additional_controls: '', responsible_person: '', target_date: '' };
-    setFlatHazards([...flatHazards, newHazard]);
-  };
-  const removeFlatHazard = (hazardId: number) => setFlatHazards(flatHazards.filter(h => h.id !== hazardId));
-  const updateFlatHazard = (hazardId: number, field: keyof Hazard, value: any) => {
-    setFlatHazards(flatHazards.map(h => h.id === hazardId ? { ...h, [field]: value } : h));
+      if (values.assessmentType === 'JSA') {
+        // Fetch existing DB steps + hazards for this assessment (for diff-based delete)
+        const { data: existingSteps } = await supabase.from('ra_steps').select('id').eq('assessment_id', assessmentId);
+        const existingStepIds = (existingSteps || []).map(s => s.id);
+
+        const existingHazards = existingStepIds.length > 0
+          ? (await supabase.from('ra_hazards').select('id, step_id').in('step_id', existingStepIds)).data || []
+          : [];
+
+        const formStepIds = new Set<number>(); // local ids only; DB ids not tracked separately
+        const keptDbStepIds = new Set<string>();
+        const keptDbHazardIds = new Set<string>();
+
+        // Save steps
+        for (const step of values.steps) {
+          if (step.id > 1000000000 && step.id < 2000000000) {
+            // brand-new step (Date.now() fallback id) — insert
+            const { data: newStep } = await supabase
+              .from('ra_steps')
+              .insert([{ assessment_id: assessmentId, step_number: step.step_number, step_description: step.step_description }])
+              .select()
+              .single();
+            if (newStep) keptDbStepIds.add(newStep.id);
+
+            // Insert hazards for new step
+            for (const h of step.hazards) {
+              await supabase.from('ra_hazards').insert([{
+                step_id: newStep.id,
+                hazard_description: h.hazard_description,
+                consequence: h.consequence ?? null,
+                initial_controls: h.initial_controls ?? null,
+              }]);
+            }
+          } else {
+            // existing step (loaded from DB) — update
+            const { data: existingStep } = await supabase
+              .from('ra_steps')
+              .select('id')
+              .eq('assessment_id', assessmentId)
+              .eq('step_number', step.step_number)
+              .maybeSingle();
+
+            if (existingStep) {
+              keptDbStepIds.add(existingStep.id);
+              await supabase.from('ra_steps').update({ step_description: step.step_description }).eq('id', existingStep.id);
+
+              // Simple approach: delete existing hazards for this step and re-insert
+              await supabase.from('ra_hazards').delete().eq('step_id', existingStep.id);
+              for (const h of step.hazards) {
+                await supabase.from('ra_hazards').insert([{
+                  step_id: existingStep.id,
+                  hazard_description: h.hazard_description,
+                  consequence: h.consequence ?? null,
+                  initial_controls: h.initial_controls ?? null,
+                }]);
+              }
+            }
+          }
+        }
+
+        // Delete steps removed in the UI (and their hazards)
+        for (const dbStep of existingSteps || []) {
+          if (!keptDbStepIds.has(dbStep.id)) {
+            await supabase.from('ra_hazards').delete().eq('step_id', dbStep.id);
+            await supabase.from('ra_steps').delete().eq('id', dbStep.id);
+          }
+        }
+
+        // Suppress unused-variable warnings (formStepIds kept for future use)
+        void formStepIds;
+        void keptDbHazardIds;
+        void existingHazards;
+
+      } else {
+        // RAMS
+        let parentStepId: string | null = null;
+        const { data: existingSteps } = await supabase.from('ra_steps').select('id').eq('assessment_id', assessmentId).limit(1);
+        if (existingSteps && existingSteps.length > 0) {
+          parentStepId = existingSteps[0].id;
+        } else {
+          const { data } = await supabase
+            .from('ra_steps')
+            .insert([{ assessment_id: assessmentId, step_number: 1, step_description: 'Overall Task Hazards' }])
+            .select()
+            .single();
+          parentStepId = data!.id;
+        }
+
+        // Simple approach: delete all RAMS hazards and re-insert (no stable ids tracked)
+        await supabase.from('ra_hazards').delete().eq('step_id', parentStepId);
+
+        for (const h of values.hazards) {
+          const initialRisk = h.initial_likelihood * h.initial_consequence;
+          const residualRisk = h.residual_likelihood * h.residual_consequence;
+          await supabase.from('ra_hazards').insert([{
+            step_id: parentStepId,
+            hazard_description: h.hazard_description,
+            who_harmed: h.who_harmed ?? null,
+            consequence: h.consequence ?? null,
+            initial_likelihood: h.initial_likelihood,
+            initial_consequence: h.initial_consequence,
+            initial_risk: initialRisk,
+            initial_controls: h.initial_controls ?? null,
+            residual_likelihood: h.residual_likelihood,
+            residual_consequence: h.residual_consequence,
+            residual_risk: residualRisk,
+            additional_controls: h.additional_controls ?? null,
+            responsible_person: h.responsible_person ?? null,
+            target_date: h.target_date ?? null,
+          }]);
+        }
+      }
+
+      alert('Risk Assessment saved successfully!');
+      navigate('/risk-assessments');
+    } catch (error: any) {
+      alert('Error saving: ' + error.message);
+    }
   };
 
   const getRiskColor = (score: number) => {
@@ -142,82 +318,7 @@ export default function LogRiskAssessment() {
     return 'severity-critical';
   };
 
-  const handleSaveAll = async () => {
-    if (!taskName || !site || !assessorName || !dateOfAssessment) {
-      alert("Please fill in required fields: Task Name, Site, Assessor Name, and Date.");
-      return;
-    }
-    if (assessorContact && assessorContact.length !== 10) {
-      alert("Assessor contact must be exactly 10 digits.");
-      return;
-    }
-
-    try {
-      let assessmentId = id;
-
-      // 1. Save or Update the Parent Assessment
-      if (!assessmentId) {
-        const { data, error } = await supabase.from('risk_assessments').insert([{
-          task_name: taskName, assessment_type: assessmentType, site, location_detail: locationDetail,
-          assessor_name: assessorName, assessor_role: assessorRole, assessor_contact: assessorContact,
-          date_of_assessment: dateOfAssessment, review_date: reviewDate || null, status
-        }]).select().single();
-        if (error) throw error;
-        assessmentId = data.id;
-      } else {
-        const { error } = await supabase.from('risk_assessments').update({
-          task_name: taskName, site, location_detail: locationDetail,
-          assessor_name: assessorName, assessor_role: assessorRole, assessor_contact: assessorContact,
-          date_of_assessment: dateOfAssessment, review_date: reviewDate || null, status
-        }).eq('id', assessmentId);
-        if (error) throw error;
-      }
-
-      // 2. Save Steps and Hazards
-      if (assessmentType === 'JSA') {
-        for (const step of steps) {
-          let dbStepId = step.id;
-          if (step.id > 1000000000) {
-            const { data } = await supabase.from('ra_steps').insert([{ assessment_id: assessmentId, step_number: step.step_number, step_description: step.step_description }]).select().single();
-            dbStepId = data.id;
-          } else {
-            await supabase.from('ra_steps').update({ step_description: step.step_description }).eq('id', step.id);
-          }
-          
-          for (const hazard of step.hazards) {
-            const payload = { step_id: dbStepId, hazard_description: hazard.hazard_description, consequence: hazard.consequence, initial_controls: hazard.initial_controls };
-            if (hazard.id > 1000000000) await supabase.from('ra_hazards').insert([payload]);
-            else await supabase.from('ra_hazards').update(payload).eq('id', hazard.id);
-          }
-        }
-      } else {
-        // RAMS
-        let parentStepId = null;
-        const { data: existingSteps } = await supabase.from('ra_steps').select('id').eq('assessment_id', assessmentId).limit(1);
-        if (existingSteps && existingSteps.length > 0) {
-          parentStepId = existingSteps[0].id;
-        } else {
-          const { data } = await supabase.from('ra_steps').insert([{ assessment_id: assessmentId, step_number: 1, step_description: 'Overall Task Hazards' }]).select().single();
-          parentStepId = data.id;
-        }
-
-        for (const hazard of flatHazards) {
-          const initialRisk = hazard.initial_likelihood * hazard.initial_consequence;
-          const residualRisk = hazard.residual_likelihood * hazard.residual_consequence;
-          const payload = { step_id: parentStepId, hazard_description: hazard.hazard_description, who_harmed: hazard.who_harmed, consequence: hazard.consequence, initial_likelihood: hazard.initial_likelihood, initial_consequence: hazard.initial_consequence, initial_risk: initialRisk, initial_controls: hazard.initial_controls, residual_likelihood: hazard.residual_likelihood, residual_consequence: hazard.residual_consequence, residual_risk: residualRisk, additional_controls: hazard.additional_controls, responsible_person: hazard.responsible_person, target_date: hazard.target_date || null };
-          if (hazard.id > 1000000000) await supabase.from('ra_hazards').insert([payload]);
-          else await supabase.from('ra_hazards').update(payload).eq('id', hazard.id);
-        }
-      }
-
-      alert("Risk Assessment saved successfully!");
-      navigate('/risk-assessments');
-    } catch (error: any) {
-      alert("Error saving: " + error.message);
-    }
-  };
-
-  if (loading) return <div style={{ padding: '40px' }}>Loading...</div>;
+  if (loading) return <div className="loading-state">Loading...</div>;
 
   return (
     <div>
@@ -230,17 +331,31 @@ export default function LogRiskAssessment() {
         </div>
       </div>
 
-      <div className="form-card mb-24">
+      <form className="form-card mb-24" onSubmit={handleSubmit(onSubmit)} noValidate>
         <h3 className="form-section-title">1. Assessor Details</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Assessor Name *</label><input type="text" className="form-input" value={assessorName} onChange={(e) => setAssessorName(e.target.value)} /></div>
-          <div className="form-group"><label>Role / Company</label><input type="text" className="form-input" value={assessorRole} onChange={(e) => setAssessorRole(e.target.value)} /></div>
+          <div className="form-group">
+            <label>Assessor Name *</label>
+            <input
+              type="text"
+              className={`form-input ${errors.assessorName ? 'input-error' : ''}`}
+              {...register('assessorName')}
+            />
+            {errors.assessorName && <p className="error-message">{errors.assessorName.message}</p>}
+          </div>
+          <div className="form-group">
+            <label>Role / Company</label>
+            <input type="text" className="form-input" {...register('assessorRole')} />
+          </div>
           <div className="form-group">
             <label>Contact Number</label>
-            <input type="tel" className="form-input" placeholder="10-digit Contact" value={assessorContact} onChange={(e) => {
-              const numericValue = e.target.value.replace(/\D/g, '');
-              if (numericValue.length <= 10) setAssessorContact(numericValue);
-            }} />
+            <input
+              type="tel"
+              className={`form-input ${errors.assessorContact ? 'input-error' : ''}`}
+              placeholder="10-digit Contact"
+              {...register('assessorContact')}
+            />
+            {errors.assessorContact && <p className="error-message">{errors.assessorContact.message}</p>}
           </div>
         </div>
 
@@ -248,112 +363,268 @@ export default function LogRiskAssessment() {
         <div className="form-grid">
           <div className="form-group span-2">
             <label>Task / Activity Name *</label>
-            <input type="text" className="form-input" placeholder="e.g., Erection of Scaffold - Zone A" value={taskName} onChange={(e) => setTaskName(e.target.value)} />
+            <input
+              type="text"
+              className={`form-input ${errors.taskName ? 'input-error' : ''}`}
+              placeholder="e.g., Erection of Scaffold - Zone A"
+              {...register('taskName')}
+            />
+            {errors.taskName && <p className="error-message">{errors.taskName.message}</p>}
           </div>
           <div className="form-group">
             <label>Site *</label>
-            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+            <select
+              className={`form-input ${errors.site ? 'input-error' : ''}`}
+              {...register('site')}
+            >
               <option value="">Select Site...</option>
               {sitesList.map((s) => (<option key={s.id} value={s.name}>{s.name}</option>))}
             </select>
+            {errors.site && <p className="error-message">{errors.site.message}</p>}
           </div>
           <div className="form-group">
             <label>Location Detail</label>
-            <input type="text" className="form-input" placeholder="e.g., Level 3 - East Wing" value={locationDetail} onChange={(e) => setLocationDetail(e.target.value)} />
+            <input type="text" className="form-input" placeholder="e.g., Level 3 - East Wing" {...register('locationDetail')} />
           </div>
         </div>
-      </div>
+      
 
-      {/* BUILDER SECTION */}
-      <div className="form-card mb-24">
-        <h3 className="form-section-title">{assessmentType === 'JSA' ? '3. Task Steps & Hazards' : '3. Hazards & Controls'}</h3>
-        
-        {assessmentType === 'JSA' ? (
-          <>
-            <button type="button" onClick={addStep} className="btn-secondary mb-16"><Plus size={16} /> Add Task Step</button>
-            {steps.map((step, stepIndex) => (
-              <div key={step.id} className="step-card mb-24">
-                <div className="step-header"><h4>Step {stepIndex + 1}</h4><button type="button" onClick={() => removeStep(step.id)} className="btn-icon danger"><Trash2 size={16} /></button></div>
-                <div className="form-group mb-16"><label>Step Description</label><input type="text" className="form-input" value={step.step_description} onChange={(e) => updateStep(step.id, e.target.value)} /></div>
-                <div className="hazards-container">
-                  <div className="findings-header"><h5>Hazards</h5><button type="button" onClick={() => addHazardToStep(step.id)} className="btn-primary btn-small"><Plus size={14} /> Add Hazard</button></div>
-                  {step.hazards.map((hazard, hazardIndex) => (
-                    <div key={hazard.id} className="hazard-card">
-                      <div className="finding-card-header"><h6>Hazard #{hazardIndex + 1}</h6><button type="button" onClick={() => removeHazardFromStep(step.id, hazard.id)} className="btn-icon danger"><Trash2 size={14} /></button></div>
-                      <div className="form-grid">
-                        <div className="form-group span-2"><label>Hazard Description</label><input type="text" className="form-input" value={hazard.hazard_description} onChange={(e) => updateStepHazard(step.id, hazard.id, 'hazard_description', e.target.value)} /></div>
-                        <div className="form-group"><label>Consequence</label><input type="text" className="form-input" value={hazard.consequence} onChange={(e) => updateStepHazard(step.id, hazard.id, 'consequence', e.target.value)} /></div>
-                        <div className="form-group"><label>Initial Controls</label><input type="text" className="form-input" value={hazard.initial_controls} onChange={(e) => updateStepHazard(step.id, hazard.id, 'initial_controls', e.target.value)} /></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={addFlatHazard} className="btn-primary mb-16"><Plus size={16} /> Add Hazard</button>
-            {flatHazards.map((hazard, index) => {
-              const initScore = hazard.initial_likelihood * hazard.initial_consequence;
-              const resScore = hazard.residual_likelihood * hazard.residual_consequence;
-              return (
-                <div key={hazard.id} className="hazard-card mb-16">
-                  <div className="finding-card-header"><h6>Hazard #{index + 1}</h6><button type="button" onClick={() => removeFlatHazard(hazard.id)} className="btn-icon danger"><Trash2 size={14} /></button></div>
-                  <div className="form-grid">
-                    <div className="form-group span-2"><label>Hazard Description</label><input type="text" className="form-input" value={hazard.hazard_description} onChange={(e) => updateFlatHazard(hazard.id, 'hazard_description', e.target.value)} /></div>
-                    <div className="form-group"><label>Who might be harmed?</label><input type="text" className="form-input" value={hazard.who_harmed} onChange={(e) => updateFlatHazard(hazard.id, 'who_harmed', e.target.value)} /></div>
-                    <div className="form-group"><label>Consequence</label><input type="text" className="form-input" value={hazard.consequence} onChange={(e) => updateFlatHazard(hazard.id, 'consequence', e.target.value)} /></div>
-                  </div>
-                  <div className="risk-row mt-16">
-                    <div className="risk-block bg-red">
-                      <h5>Initial Risk</h5>
-                      <div className="form-grid">
-                        <div className="form-group"><label>Likelihood</label><select className="form-input" value={hazard.initial_likelihood} onChange={(e) => updateFlatHazard(hazard.id, 'initial_likelihood', parseInt(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>
-                        <div className="form-group"><label>Consequence</label><select className="form-input" value={hazard.initial_consequence} onChange={(e) => updateFlatHazard(hazard.id, 'initial_consequence', parseInt(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>
-                        <div className="form-group"><label>Score</label><div className={`form-input ${getRiskColor(initScore)}`} style={{ fontWeight: 600, textAlign: 'center' }}>{initScore}</div></div>
-                      </div>
-                      <div className="form-group mt-8"><label>Initial Controls</label><textarea className="form-input" rows={2} value={hazard.initial_controls} onChange={(e) => updateFlatHazard(hazard.id, 'initial_controls', e.target.value)}></textarea></div>
-                    </div>
-                    <div className="risk-block bg-green">
-                      <h5>Residual Risk</h5>
-                      <div className="form-grid">
-                        <div className="form-group"><label>Likelihood</label><select className="form-input" value={hazard.residual_likelihood} onChange={(e) => updateFlatHazard(hazard.id, 'residual_likelihood', parseInt(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>
-                        <div className="form-group"><label>Consequence</label><select className="form-input" value={hazard.residual_consequence} onChange={(e) => updateFlatHazard(hazard.id, 'residual_consequence', parseInt(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>
-                        <div className="form-group"><label>Score</label><div className={`form-input ${getRiskColor(resScore)}`} style={{ fontWeight: 600, textAlign: 'center' }}>{resScore}</div></div>
-                      </div>
-                      <div className="form-group mt-8"><label>Additional Controls Required</label><textarea className="form-input" rows={2} value={hazard.additional_controls} onChange={(e) => updateFlatHazard(hazard.id, 'additional_controls', e.target.value)}></textarea></div>
-                      <div className="form-grid mt-8">
-                        <div className="form-group"><label>Responsible Person</label><input type="text" className="form-input" value={hazard.responsible_person} onChange={(e) => updateFlatHazard(hazard.id, 'responsible_person', e.target.value)} /></div>
-                        <div className="form-group"><label>Target Date</label><input type="date" className="form-input" value={hazard.target_date} onChange={(e) => updateFlatHazard(hazard.id, 'target_date', e.target.value)} /></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </>
-        )}
-      </div>
+        <div className="form-card mb-24">
+          <h3 className="form-section-title">{assessmentType === 'JSA' ? '3. Task Steps & Hazards' : '3. Hazards & Controls'}</h3>
 
-      <div className="form-card mb-24">
-        <h3 className="form-section-title">{assessmentType === 'JSA' ? '4. Validity & Status' : '4. Validity & Status'}</h3>
-        <div className="form-grid">
-          <div className="form-group"><label>Date of Assessment *</label><input type="date" className="form-input" value={dateOfAssessment} onChange={(e) => setDateOfAssessment(e.target.value)} /></div>
-          <div className="form-group"><label>Review Date</label><input type="date" className="form-input" value={reviewDate} onChange={(e) => setReviewDate(e.target.value)} /></div>
-          <div className="form-group">
-            <label>Status</label>
-            <select className="form-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="Draft">Draft</option><option value="Approved">Approved</option><option value="Expired">Expired</option>
-            </select>
+          {assessmentType === 'JSA' ? (
+            <>
+              <button type="button" onClick={() => appendStep(emptyStep(stepFields.length + 1))} className="btn-secondary mb-16">
+                <Plus size={16} /> Add Task Step
+              </button>
+              {stepFields.map((step, stepIndex) => (
+                <div key={step.id} className="step-card mb-24">
+                  <div className="step-header">
+                    <h4>Step {stepIndex + 1}</h4>
+                    <button type="button" onClick={() => removeStep(stepIndex)} className="btn-icon danger">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                  <div className="form-group mb-16">
+                    <label>Step Description *</label>
+                    <input
+                      type="text"
+                      className={`form-input ${errors.steps?.[stepIndex]?.step_description ? 'input-error' : ''}`}
+                      {...register(`steps.${stepIndex}.step_description`)}
+                    />
+                    {errors.steps?.[stepIndex]?.step_description && (
+                      <p className="error-message">{errors.steps[stepIndex]?.step_description?.message}</p>
+                    )}
+                  </div>
+                  <JsaHazardsField
+                    stepIndex={stepIndex}
+                    control={control}
+                    register={register}
+                    errors={errors}
+                  />
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => appendRamsHazard(emptyRamsHazard())} className="btn-primary mb-16">
+                <Plus size={16} /> Add Hazard
+              </button>
+              {ramsHazardFields.map((hazard, index) => {
+                const initScore = (watch(`hazards.${index}.initial_likelihood`) || 0) * (watch(`hazards.${index}.initial_consequence`) || 0);
+                const resScore = (watch(`hazards.${index}.residual_likelihood`) || 0) * (watch(`hazards.${index}.residual_consequence`) || 0);
+                return (
+                  <div key={hazard.id} className="hazard-card mb-16">
+                    <div className="finding-card-header">
+                      <h6>Hazard #{index + 1}</h6>
+                      <button type="button" onClick={() => removeRamsHazard(index)} className="btn-icon danger">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    <div className="form-grid">
+                      <div className="form-group span-2">
+                        <label>Hazard Description *</label>
+                        <input
+                          type="text"
+                          className={`form-input ${errors.hazards?.[index]?.hazard_description ? 'input-error' : ''}`}
+                          {...register(`hazards.${index}.hazard_description`)}
+                        />
+                        {errors.hazards?.[index]?.hazard_description && (
+                          <p className="error-message">{errors.hazards[index]?.hazard_description?.message}</p>
+                        )}
+                      </div>
+                      <div className="form-group">
+                        <label>Who might be harmed?</label>
+                        <input type="text" className="form-input" {...register(`hazards.${index}.who_harmed`)} />
+                      </div>
+                      <div className="form-group">
+                        <label>Consequence</label>
+                        <input type="text" className="form-input" {...register(`hazards.${index}.consequence`)} />
+                      </div>
+                    </div>
+                    <div className="risk-row mt-16">
+                      <div className="risk-block bg-red">
+                        <h5>Initial Risk</h5>
+                        <div className="form-grid">
+                          <div className="form-group">
+                            <label>Likelihood</label>
+                            <select className="form-input" {...register(`hazards.${index}.initial_likelihood`, { valueAsNumber: true })}>
+                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label>Consequence</label>
+                            <select className="form-input" {...register(`hazards.${index}.initial_consequence`, { valueAsNumber: true })}>
+                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label>Score</label>
+                            <div className={`form-input risk-score-display ${getRiskColor(initScore)}`}>{initScore}</div>
+                          </div>
+                        </div>
+                        <div className="form-group mt-8">
+                          <label>Initial Controls</label>
+                          <textarea className="form-input" rows={2} {...register(`hazards.${index}.initial_controls`)}></textarea>
+                        </div>
+                      </div>
+                      <div className="risk-block bg-green">
+                        <h5>Residual Risk</h5>
+                        <div className="form-grid">
+                          <div className="form-group">
+                            <label>Likelihood</label>
+                            <select className="form-input" {...register(`hazards.${index}.residual_likelihood`, { valueAsNumber: true })}>
+                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label>Consequence</label>
+                            <select className="form-input" {...register(`hazards.${index}.residual_consequence`, { valueAsNumber: true })}>
+                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label>Score</label>
+                            <div className={`form-input risk-score-display ${getRiskColor(resScore)}`}>{resScore}</div>
+                          </div>
+                        </div>
+                        <div className="form-group mt-8">
+                          <label>Additional Controls Required</label>
+                          <textarea className="form-input" rows={2} {...register(`hazards.${index}.additional_controls`)}></textarea>
+                        </div>
+                        <div className="form-grid mt-8">
+                          <div className="form-group">
+                            <label>Responsible Person</label>
+                            <input type="text" className="form-input" {...register(`hazards.${index}.responsible_person`)} />
+                          </div>
+                          <div className="form-group">
+                            <label>Target Date</label>
+                            <input type="date" className="form-input" {...register(`hazards.${index}.target_date`)} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+
+        <div className="form-card mb-24">
+          <h3 className="form-section-title">4. Validity & Status</h3>
+          <div className="form-grid">
+            <div className="form-group">
+              <label>Date of Assessment *</label>
+              <input
+                type="date"
+                className={`form-input ${errors.dateOfAssessment ? 'input-error' : ''}`}
+                {...register('dateOfAssessment')}
+              />
+              {errors.dateOfAssessment && <p className="error-message">{errors.dateOfAssessment.message}</p>}
+            </div>
+            <div className="form-group">
+              <label>Review Date</label>
+              <input
+                type="date"
+                className={`form-input ${errors.reviewDate ? 'input-error' : ''}`}
+                {...register('reviewDate')}
+              />
+              {errors.reviewDate && <p className="error-message">{errors.reviewDate.message}</p>}
+            </div>
+            <div className="form-group">
+              <label>Status</label>
+              <select className="form-input" {...register('status')}>
+                <option value="Draft">Draft</option>
+                <option value="Approved">Approved</option>
+                <option value="Expired">Expired</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="sticky-action-bar"
+          >
+            <Link to="/risk-assessments" className="btn-secondary">
+              Cancel
+            </Link>
+            <button type="submit" className="btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving...' : 'Save Assessment'}
+            </button>
           </div>
         </div>
-      </div>
+      </form>
+    </div>
+  );
+}
 
-      <div className="sticky-action-bar">
-        <Link to="/risk-assessments" className="btn-secondary">Cancel</Link>
-        <button className="btn-primary" onClick={handleSaveAll}>Save Assessment</button>
+// --- Sub-component: JSA hazards for a step ---
+function JsaHazardsField({ stepIndex, control, register, errors }: any) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: `steps.${stepIndex}.hazards`,
+  });
+
+  return (
+    <div className="hazards-container">
+      <div className="findings-header">
+        <h5>Hazards</h5>
+        <button type="button" onClick={() => append(emptyJsaHazard())} className="btn-primary btn-small">
+          <Plus size={14} /> Add Hazard
+        </button>
       </div>
+      {fields.map((hazard: any, hazardIndex: number) => (
+        <div key={hazard.id} className="hazard-card">
+          <div className="finding-card-header">
+            <h6>Hazard #{hazardIndex + 1}</h6>
+            <button type="button" onClick={() => remove(hazardIndex)} className="btn-icon danger">
+              <Trash2 size={14} />
+            </button>
+          </div>
+          <div className="form-grid">
+            <div className="form-group span-2">
+              <label>Hazard Description *</label>
+              <input
+                type="text"
+                className={`form-input ${errors.steps?.[stepIndex]?.hazards?.[hazardIndex]?.hazard_description ? 'input-error' : ''}`}
+                {...register(`steps.${stepIndex}.hazards.${hazardIndex}.hazard_description`)}
+              />
+              {errors.steps?.[stepIndex]?.hazards?.[hazardIndex]?.hazard_description && (
+                <p className="error-message">
+                  {errors.steps[stepIndex]?.hazards?.[hazardIndex]?.hazard_description?.message}
+                </p>
+              )}
+            </div>
+            <div className="form-group">
+              <label>Consequence</label>
+              <input type="text" className="form-input" {...register(`steps.${stepIndex}.hazards.${hazardIndex}.consequence`)} />
+            </div>
+            <div className="form-group">
+              <label>Initial Controls</label>
+              <input type="text" className="form-input" {...register(`steps.${stepIndex}.hazards.${hazardIndex}.initial_controls`)} />
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

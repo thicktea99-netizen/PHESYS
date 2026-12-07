@@ -1,5 +1,6 @@
 // src/components/NeedsAttention.tsx
-import { AlertCircle, FileWarning, ShieldAlert } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import '../styles/Alerts.css';
 
 interface AttentionItem {
@@ -9,23 +10,24 @@ interface AttentionItem {
 }
 
 export default function NeedsAttention({ items }: { items: AttentionItem[] }) {
+  const navigate = useNavigate();
+
   return (
     <div className="alert-card">
       <div className="alert-header">
         <h3>Needs Attention</h3>
         <span className="alert-badge">{items.length} Alerts</span>
       </div>
-      
+
       <div className="alert-list">
         {items.length === 0 ? (
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>✅ All clear! Nothing needs your attention.</p>
+          <p className="alert-empty">✅ All clear! Nothing needs your attention.</p>
         ) : (
           items.map((item, index) => (
-            <div 
-              key={index} 
-              className="alert-item" 
-              onClick={() => navigate(item.link)} 
-              style={{ cursor: 'pointer' }}
+            <div
+              key={index}
+              className="alert-item alert-item-clickable"
+              onClick={() => navigate(item.link)}
             >
               <div className="alert-icon danger">
                 <AlertCircle size={20} />

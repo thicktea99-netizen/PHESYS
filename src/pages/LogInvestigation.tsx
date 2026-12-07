@@ -2,45 +2,58 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Paperclip } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
+import { investigationSchema, type InvestigationFormInput, type InvestigationFormValues } from '../lib/schemas/investigation.schema';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
 export default function LogInvestigation() {
-  const { id } = useParams(); // Incident ID
+  const { id } = useParams();
   const navigate = useNavigate();
 
-  const [methodUsed, setMethodUsed] = useState('5 Whys');
-  const [investigatorName, setInvestigatorName] = useState('');
-  const [investigatorRole, setInvestigatorRole] = useState('');
-  const [investigationDate, setInvestigationDate] = useState(new Date().toISOString().split('T')[0]);
-  
-  // Reordered Fields
-  const [immediateCause, setImmediateCause] = useState('');
-  const [rootCause, setRootCause] = useState('');
-  const [contributingFactors, setContributingFactors] = useState('');
-  const [correctiveActions, setCorrectiveActions] = useState('');
-  const [findingsSummary, setFindingsSummary] = useState('');
-  
-  const [status, setStatus] = useState('Open');
   const [existingFile, setExistingFile] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<InvestigationFormInput, unknown, InvestigationFormValues>({
+    resolver: zodResolver(investigationSchema),
+    defaultValues: {
+      methodUsed: '5 Whys',
+      investigatorName: '',
+      investigatorRole: '',
+      investigationDate: new Date().toISOString().split('T')[0],
+      immediateCause: '',
+      rootCause: '',
+      contributingFactors: '',
+      correctiveActions: '',
+      findingsSummary: '',
+      status: 'Open',
+    },
+  });
 
   useEffect(() => {
     const fetchInvestigation = async () => {
       const { data } = await supabase.from('investigations').select('*').eq('incident_id', id).maybeSingle();
       if (data) {
-        setMethodUsed(data.method_used);
-        setInvestigatorName(data.investigator_name);
-        setInvestigatorRole(data.investigator_role || '');
-        setInvestigationDate(data.investigation_date);
-        setImmediateCause(data.immediate_cause || '');
-        setRootCause(data.root_cause || '');
-        setContributingFactors(data.contributing_factors || '');
-        setCorrectiveActions(data.corrective_actions || '');
-        setFindingsSummary(data.findings_summary || '');
-        setStatus(data.status);
+        reset({
+          methodUsed: (data.method_used || '5 Whys') as InvestigationFormInput['methodUsed'],
+          investigatorName: data.investigator_name || '',
+          investigatorRole: data.investigator_role || '',
+          investigationDate: data.investigation_date || '',
+          immediateCause: data.immediate_cause || '',
+          rootCause: data.root_cause || '',
+          contributingFactors: data.contributing_factors || '',
+          correctiveActions: data.corrective_actions || '',
+          findingsSummary: data.findings_summary || '',
+          status: (data.status || 'Open') as InvestigationFormInput['status'],
+        });
         setExistingFile(data.report_url || '');
       }
       setLoading(false);
@@ -48,12 +61,7 @@ export default function LogInvestigation() {
     fetchInvestigation();
   }, [id]);
 
-  const handleSave = async () => {
-    if (!investigatorName || !rootCause) {
-      alert("Please fill in Investigator Name and Root Cause.");
-      return;
-    }
-
+  const onSubmit = async (values: InvestigationFormValues) => {
     try {
       let reportUrl = existingFile;
       if (selectedFile) {
@@ -68,11 +76,18 @@ export default function LogInvestigation() {
       const { data: existing } = await supabase.from('investigations').select('id').eq('incident_id', id).maybeSingle();
 
       const payload = {
-        incident_id: id, method_used: methodUsed, investigator_name: investigatorName,
-        investigator_role: investigatorRole, investigation_date: investigationDate,
-        immediate_cause: immediateCause, root_cause: rootCause,
-        contributing_factors: contributingFactors, corrective_actions: correctiveActions,
-        findings_summary: findingsSummary, report_url: reportUrl, status
+        incident_id: id,
+        method_used: values.methodUsed,
+        investigator_name: values.investigatorName,
+        investigator_role: values.investigatorRole ?? null,
+        investigation_date: values.investigationDate,
+        immediate_cause: values.immediateCause ?? null,
+        root_cause: values.rootCause,
+        contributing_factors: values.contributingFactors ?? null,
+        corrective_actions: values.correctiveActions ?? null,
+        findings_summary: values.findingsSummary ?? null,
+        report_url: reportUrl || null,
+        status: values.status,
       };
 
       if (existing) {
@@ -83,72 +98,132 @@ export default function LogInvestigation() {
         if (error) throw error;
       }
 
-      alert("Investigation saved successfully!");
+      alert('Investigation saved successfully!');
       navigate(`/incidents/${id}`);
     } catch (error: any) {
-      alert("Error saving investigation: " + error.message);
+      alert('Error saving investigation: ' + error.message);
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}>Loading...</div>;
+  if (loading) return <div className="loading-state">Loading...</div>;
 
   return (
     <div>
       <div className="page-header">
         <div className="header-left">
           <Link to={`/incidents/${id}`} className="back-link"><ArrowLeft size={24} /></Link>
-          <div><h1>Incident Investigation</h1><p className="page-subtitle">Record the root cause and corrective actions.</p></div>
+          <div>
+            <h1>Incident Investigation</h1>
+            <p className="page-subtitle">Record the root cause and corrective actions.</p>
+          </div>
         </div>
       </div>
 
-      <div className="form-card">
+      <form className="form-card" onSubmit={handleSubmit(onSubmit)} noValidate>
         <h3 className="form-section-title">1. Investigation Details</h3>
         <div className="form-grid">
           <div className="form-group">
             <label>Method Used</label>
-            <select className="form-input" value={methodUsed} onChange={(e) => setMethodUsed(e.target.value)}>
-              <option value="5 Whys">5 Whys</option><option value="Fishbone (Ishikawa)">Fishbone (Ishikawa)</option>
-              <option value="ICAM">ICAM</option><option value="TapRooT">TapRooT</option><option value="Other">Other</option>
+            <select className="form-input" {...register('methodUsed')}>
+              <option value="5 Whys">5 Whys</option>
+              <option value="Fishbone (Ishikawa)">Fishbone (Ishikawa)</option>
+              <option value="ICAM">ICAM</option>
+              <option value="TapRooT">TapRooT</option>
+              <option value="Other">Other</option>
             </select>
           </div>
-          <div className="form-group"><label>Investigator Name *</label><input type="text" className="form-input" value={investigatorName} onChange={(e) => setInvestigatorName(e.target.value)} /></div>
-          <div className="form-group"><label>Investigator Role</label><input type="text" className="form-input" value={investigatorRole} onChange={(e) => setInvestigatorRole(e.target.value)} /></div>
-          <div className="form-group"><label>Investigation Date</label><input type="date" className="form-input" value={investigationDate} onChange={(e) => setInvestigationDate(e.target.value)} /></div>
+
+          <div className="form-group">
+            <label>Investigator Name *</label>
+            <input
+              type="text"
+              className={`form-input ${errors.investigatorName ? 'input-error' : ''}`}
+              {...register('investigatorName')}
+            />
+            {errors.investigatorName && <p className="error-message">{errors.investigatorName.message}</p>}
+          </div>
+
+          <div className="form-group">
+            <label>Investigator Role</label>
+            <input type="text" className="form-input" {...register('investigatorRole')} />
+          </div>
+
+          <div className="form-group">
+            <label>Investigation Date</label>
+            <input
+              type="date"
+              className={`form-input ${errors.investigationDate ? 'input-error' : ''}`}
+              {...register('investigationDate')}
+            />
+            {errors.investigationDate && <p className="error-message">{errors.investigationDate.message}</p>}
+          </div>
         </div>
 
         <h3 className="form-section-title mt-32">2. Causes</h3>
-        <div className="form-group mb-16"><label>Immediate Cause</label><textarea className="form-input" rows={2} value={immediateCause} onChange={(e) => setImmediateCause(e.target.value)}></textarea></div>
-        <div className="form-group mb-16"><label>Root Cause *</label><textarea className="form-input" rows={3} value={rootCause} onChange={(e) => setRootCause(e.target.value)}></textarea></div>
-        <div className="form-group mb-16"><label>Contributing Factors</label><textarea className="form-input" rows={2} value={contributingFactors} onChange={(e) => setContributingFactors(e.target.value)}></textarea></div>
+        <div className="form-group mb-16">
+          <label>Immediate Cause</label>
+          <textarea className="form-input" rows={2} {...register('immediateCause')}></textarea>
+        </div>
+        <div className="form-group mb-16">
+          <label>Root Cause *</label>
+          <textarea
+            className={`form-input ${errors.rootCause ? 'input-error' : ''}`}
+            rows={3}
+            {...register('rootCause')}
+          ></textarea>
+          {errors.rootCause && <p className="error-message">{errors.rootCause.message}</p>}
+        </div>
+        <div className="form-group mb-16">
+          <label>Contributing Factors</label>
+          <textarea className="form-input" rows={2} {...register('contributingFactors')}></textarea>
+        </div>
 
         <h3 className="form-section-title mt-32">3. Actions & Summary</h3>
-        <div className="form-group mb-16"><label>Corrective Actions</label><textarea className="form-input" rows={3} value={correctiveActions} onChange={(e) => setCorrectiveActions(e.target.value)}></textarea></div>
-        <div className="form-group mb-16"><label>Findings Summary</label><textarea className="form-input" rows={2} value={findingsSummary} onChange={(e) => setFindingsSummary(e.target.value)}></textarea></div>
+        <div className="form-group mb-16">
+          <label>Corrective Actions</label>
+          <textarea className="form-input" rows={3} {...register('correctiveActions')}></textarea>
+        </div>
+        <div className="form-group mb-16">
+          <label>Findings Summary</label>
+          <textarea className="form-input" rows={2} {...register('findingsSummary')}></textarea>
+        </div>
 
         <h3 className="form-section-title mt-32">4. Status & Evidence</h3>
         <div className="form-grid">
           <div className="form-group">
             <label>Status</label>
-            <select className="form-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="Open">Open</option><option value="Closed">Closed</option>
+            <select className="form-input" {...register('status')}>
+              <option value="Open">Open</option>
+              <option value="Closed">Closed</option>
             </select>
           </div>
         </div>
-        
-        {existingFile && <div className="mb-12 mt-16"><a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Report</a></div>}
+
+        {existingFile && (
+          <div className="mb-12 mt-16">
+            <a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Report</a>
+          </div>
+        )}
         <div className="upload-container">
-          <input type="file" id="inv-file" className="hidden-input" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} />
+          <input
+            type="file"
+            id="inv-file"
+            className="hidden-input"
+            onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)}
+          />
           <label htmlFor="inv-file" className="upload-label">
             <Paperclip size={24} color="var(--text-muted)" />
-            <span className="upload-text">{selectedFile ? selectedFile.name : "Upload Investigation Report"}</span>
+            <span className="upload-text">{selectedFile ? selectedFile.name : 'Upload Investigation Report'}</span>
           </label>
         </div>
-      </div>
 
-      <div className="sticky-action-bar">
-        <Link to={`/incidents/${id}`} className="btn-secondary">Cancel</Link>
-        <button className="btn-primary" onClick={handleSave}>Save Investigation</button>
-      </div>
+        <div className="sticky-action-bar">
+          <Link to={`/incidents/${id}`} className="btn-secondary">Cancel</Link>
+          <button type="submit" className="btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : 'Save Investigation'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

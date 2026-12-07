@@ -2,9 +2,8 @@
 import { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, AlertTriangle, ClipboardCheck, AlertCircle, 
-  MessageSquare, FileText, Shield, FileCheck, GraduationCap, 
-  FolderOpen, Settings, Users, ChevronDown, ChevronRight, Wrench, 
-  ShieldAlert, FileSearch, Siren, Phone, BookOpen, UserPlus, FolderKanban
+  MessageSquare, FileText, Shield, FileCheck, GraduationCap, Settings, FolderOpen, Users, ChevronDown, ChevronRight, Wrench, 
+  ShieldAlert, FileSearch, Siren, Phone, BookOpen, UserPlus
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import '../styles/Sidebar.css';
@@ -23,7 +22,7 @@ export default function Sidebar() {
     if (location.pathname.startsWith('/inspections') || location.pathname.startsWith('/hazards') || location.pathname.startsWith('/permits') || location.pathname.startsWith('/ppe-checks') || location.pathname.startsWith('/equipment') || location.pathname.startsWith('/risk-assessments') || location.pathname.startsWith('/man-hours')) {
       setOpenGroups(prev => ({ ...prev, operations: true }));
     }
-    if (location.pathname.startsWith('/people') || location.pathname.startsWith('/toolbox-talks') || location.pathname.startsWith('/training')) {
+    if (location.pathname.startsWith('/people') || location.pathname.startsWith('/toolbox-talks') || location.pathname.startsWith('/certifications')) {
       setOpenGroups(prev => ({ ...prev, people: true }));
     }
     if (location.pathname.startsWith('/compliance') || location.pathname.startsWith('/documents') || location.pathname.startsWith('/audits')) {
@@ -121,7 +120,7 @@ export default function Sidebar() {
         {/* PEOPLE & COMPETENCY GROUP */}
         <div className="nav-group">
           <button 
-            className={`nav-item group-header ${isGroupActive(['/people', '/toolbox-talks', '/training']) || openGroups.people ? 'active-group' : ''}`}
+            className={`nav-item group-header ${isGroupActive(['/people', '/toolbox-talks', '/certifications']) || openGroups.people ? 'active-group' : ''}`}
             onClick={() => toggleGroup('people')}
           >
             <Users size={20} />

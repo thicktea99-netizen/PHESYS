@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
 

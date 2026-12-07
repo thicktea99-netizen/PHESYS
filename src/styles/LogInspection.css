@@ -130,3 +130,65 @@
   opacity: 0.6;
   transform: translateY(-1px);
 }
+
+.personnel-row {
+  grid-template-columns: 1.5fr 2fr 2fr auto;
+  align-items: start;
+}
+
+.personnel-row-name,
+.personnel-row-contact {
+  display: flex;
+  flex-direction: column;
+}
+
+.auditor-row {
+  grid-template-columns: 2fr 2fr 2fr auto;
+  align-items: start;
+}
+
+.auditor-row-name,
+.auditor-row-contact {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Finding photos section (replaces inline styles in FindingCard) */
+.finding-photos-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.finding-photos-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.finding-photos-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.finding-add-photo-btn {
+  padding: 4px 8px;
+  font-size: 0.7rem;
+}
+
+.finding-photo-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.finding-photo-label {
+  flex: 1;
+}
+
+.finding-photo-caption {
+  flex: 1;
+  font-size: 0.75rem;
+}

@@ -54,7 +54,7 @@ export default function TrainingTable({ certs, loading, onDelete }: TrainingTabl
             certs.map((cert) => {
               const status = getStatus(cert.expiry_date);
               return (
-                <tr key={cert.id} className="clickable-row" onClick={() => navigate(`/training/${cert.id}`)}>
+                <tr key={cert.id} className="clickable-row" onClick={() => navigate(`/certifications/${cert.id}`)}>
                   <td className="font-medium">CERT-{String(cert.cert_number).padStart(4, '0')}</td>
                   <td>{cert.person_name}</td>
                   <td>{cert.company || '-'}</td>

@@ -2,41 +2,64 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
+import { drillSchema, type DrillFormInput, type DrillFormValues } from '../lib/schemas/drill.schema';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
-interface Personnel {
-  id: number;
-  role: string;
-  name: string;
-  contact: string;
-}
+const emptyPersonnel = () => ({
+  id: Date.now(),
+  role: 'Drill Coordinator',
+  name: '',
+  contact: '',
+});
 
 export default function LogDrill() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [drillType, setDrillType] = useState('');
-  const [site, setSite] = useState('');
-  const [area, setArea] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
-  const [duration, setDuration] = useState('');
-  const [totalParticipants, setTotalParticipants] = useState('');
-  const [participantsNotes, setParticipantsNotes] = useState('');
-  const [scenarioDescription, setScenarioDescription] = useState('');
-  const [findings, setFindings] = useState('');
-  const [correctiveActions, setCorrectiveActions] = useState('');
-  const [requiresCapa, setRequiresCapa] = useState(false);
-  const [status, setStatus] = useState('Completed');
-  
   const [existingFile, setExistingFile] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [personnel, setPersonnel] = useState<Personnel[]>([]);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [drillTypes, setDrillTypes] = useState<{ id: string, option_value: string }[]>([]);
   const [loading, setLoading] = useState(!!id);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<DrillFormInput, unknown, DrillFormValues>({
+    resolver: zodResolver(drillSchema),
+    defaultValues: {
+      drillType: '',
+      site: '',
+      area: '',
+      date: new Date().toISOString().split('T')[0],
+      time: new Date().toTimeString().slice(0, 5),
+      duration: '',
+      totalParticipants: '',
+      status: 'Completed',
+      participantsNotes: '',
+      scenarioDescription: '',
+      personnel: [],
+      findings: '',
+      correctiveActions: '',
+      requiresCapa: false,
+    },
+  });
+
+  const {
+    fields: personnelFields,
+    append: appendPersonnel,
+    remove: removePersonnel,
+  } = useFieldArray({ control, name: 'personnel' });
+
+  const requiresCapa = watch('requiresCapa');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -54,53 +77,40 @@ export default function LogDrill() {
     try {
       const { data, error } = await supabase.from('drills').select('*').eq('id', id).single();
       if (error) throw error;
-      
-      setDrillType(data.drill_type || '');
-      setSite(data.site || '');
-      setArea(data.area || '');
-      setDate(data.date || '');
-      setTime(data.time ? data.time.slice(0, 5) : '');
-      setDuration(data.duration_mins?.toString() || '');
-      setTotalParticipants(data.total_participants?.toString() || '');
-      setParticipantsNotes(data.participants_notes || '');
-      setScenarioDescription(data.scenario_description || '');
-      setFindings(data.findings || '');
-      setCorrectiveActions(data.corrective_actions || '');
-      setRequiresCapa(data.requires_capa || false);
-      setStatus(data.status || 'Completed');
-      setExistingFile(data.evidence_url || '');
 
       const { data: pData } = await supabase.from('drill_personnel').select('*').eq('drill_id', id);
-      if (pData) {
-        setPersonnel(pData.map((p, index) => ({ id: Date.now() + index, role: p.role, name: p.name, contact: p.contact || '' })));
-      }
+
+      reset({
+        drillType: data.drill_type || '',
+        site: data.site || '',
+        area: data.area || '',
+        date: data.date || '',
+        time: data.time ? data.time.slice(0, 5) : '',
+        duration: data.duration_mins?.toString() || '',
+        totalParticipants: data.total_participants?.toString() || '',
+        status: (data.status || 'Completed') as DrillFormInput['status'],
+        participantsNotes: data.participants_notes || '',
+        scenarioDescription: data.scenario_description || '',
+        personnel: (pData || []).map((p, index) => ({
+          id: Date.now() + index,
+          role: p.role || 'Drill Coordinator',
+          name: p.name || '',
+          contact: p.contact || '',
+        })),
+        findings: data.findings || '',
+        correctiveActions: data.corrective_actions || '',
+        requiresCapa: data.requires_capa || false,
+      });
+      setExistingFile(data.evidence_url || '');
     } catch (error: any) {
-      alert("Error loading drill: " + error.message);
+      alert('Error loading drill: ' + error.message);
       navigate('/drills');
     } finally {
       setLoading(false);
     }
   };
 
-  const addPersonnel = () => setPersonnel([...personnel, { id: Date.now(), role: 'Drill Coordinator', name: '', contact: '' }]);
-  const removePersonnel = (id: number) => setPersonnel(personnel.filter(p => p.id !== id));
-  const updatePersonnel = (id: number, field: keyof Personnel, value: string) => {
-    setPersonnel(personnel.map(p => p.id === id ? { ...p, [field]: value } : p));
-  };
-
-  const handleSave = async () => {
-    if (!drillType || !site || !date || !time) {
-      alert("Please fill in required fields: Drill Type, Site, Date, and Time.");
-      return;
-    }
-
-    for (const p of personnel) {
-      if (p.contact && p.contact.length !== 10) {
-        alert(`Contact must be 10 digits for ${p.name || 'Unnamed'}`);
-        return;
-      }
-    }
-
+  const onSubmit = async (values: DrillFormValues) => {
     try {
       let evidenceUrl = existingFile;
       if (selectedFile) {
@@ -113,17 +123,24 @@ export default function LogDrill() {
       }
 
       const payload = {
-        drill_type: drillType, site, area, date, time,
-        duration_mins: duration ? parseInt(duration) : null,
-        total_participants: totalParticipants ? parseInt(totalParticipants) : null,
-        participants_notes: participantsNotes,
-        scenario_description: scenarioDescription,
-        findings, corrective_actions: correctiveActions,
-        requires_capa: requiresCapa, status, evidence_url: evidenceUrl
+        drill_type: values.drillType,
+        site: values.site,
+        area: values.area ?? null,
+        date: values.date,
+        time: values.time,
+        duration_mins: values.duration ?? null,
+        total_participants: values.totalParticipants ?? null,
+        participants_notes: values.participantsNotes ?? null,
+        scenario_description: values.scenarioDescription ?? null,
+        findings: values.findings ?? null,
+        corrective_actions: values.correctiveActions ?? null,
+        requires_capa: values.requiresCapa,
+        status: values.status,
+        evidence_url: evidenceUrl || null,
       };
 
       let drillId = id;
-      let drillNumber = null;
+      let drillNumber: number | null = null;
 
       if (!drillId) {
         const { data, error } = await supabase.from('drills').insert([payload]).select().single();
@@ -134,7 +151,7 @@ export default function LogDrill() {
         await supabase.from('audit_logs').insert([{
           module: 'Drills',
           action: 'Logged Drill',
-          reference: `DRL-${String(data.drill_number).padStart(4, '0')}`
+          reference: `DRL-${String(data.drill_number).padStart(4, '0')}`,
         }]);
       } else {
         const { error } = await supabase.from('drills').update(payload).eq('id', drillId);
@@ -142,132 +159,271 @@ export default function LogDrill() {
         await supabase.from('drill_personnel').delete().eq('drill_id', drillId);
 
         const { data: existing } = await supabase.from('drills').select('drill_number').eq('id', drillId).single();
-        drillNumber = existing?.drill_number;
+        drillNumber = existing?.drill_number ?? null;
       }
 
-      if (personnel.length > 0) {
-        const personnelData = personnel.map(p => ({ drill_id: drillId, role: p.role, name: p.name, contact: p.contact }));
+      if (values.personnel.length > 0) {
+        const personnelData = values.personnel.map(p => ({
+          drill_id: drillId,
+          role: p.role,
+          name: p.name,
+          contact: p.contact ?? null,
+        }));
         const { error: pError } = await supabase.from('drill_personnel').insert(personnelData);
         if (pError) throw pError;
       }
 
-      // Handle CAPA creation separately with error logging
-      if (requiresCapa && drillNumber) {
+      // Auto-create CAPA if requested
+      if (values.requiresCapa && drillNumber) {
         const capaPayload = {
-          action_title: `Drill Finding: ${drillType}`,
-          description: findings || 'Drill findings require corrective action.',
+          action_title: `Drill Finding: ${values.drillType}`,
+          description: values.findings || 'Drill findings require corrective action.',
           source_type: 'Drill',
           source_reference: `DRL-${String(drillNumber).padStart(4, '0')}`,
           action_type: 'Corrective',
           priority: 'Medium',
           owner: 'Unassigned',
           due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          status: 'open'
+          status: 'open',
         };
-        
+
         const { error: capaError } = await supabase.from('capa_actions').insert([capaPayload]);
-        
+
         if (capaError) {
-          console.error("CAPA creation failed:", capaError);
-          alert("Drill saved, but CAPA creation failed: " + capaError.message);
+          console.error('CAPA creation failed:', capaError);
+          alert('Drill saved, but CAPA creation failed: ' + capaError.message);
         } else {
-          console.log("CAPA action created successfully");
+          console.log('CAPA action created successfully');
         }
       }
 
-      alert("Drill saved successfully!");
+      alert('Drill saved successfully!');
       navigate('/drills');
     } catch (error: any) {
-      alert("Error saving drill: " + error.message);
+      alert('Error saving drill: ' + error.message);
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}>Loading drill...</div>;
+  if (loading) return <div className="loading-state">Loading drill...</div>;
 
   return (
     <div>
       <div className="page-header">
         <div className="header-left">
           <Link to="/drills" className="back-link"><ArrowLeft size={24} /></Link>
-          <div><h1>{id ? 'Edit Drill' : 'Log Drill / Exercise'}</h1><p className="page-subtitle">Record an emergency drill or exercise.</p></div>
+          <div>
+            <h1>{id ? 'Edit Drill' : 'Log Drill / Exercise'}</h1>
+            <p className="page-subtitle">Record an emergency drill or exercise.</p>
+          </div>
         </div>
       </div>
 
-      <div className="form-card">
+      <form className="form-card" onSubmit={handleSubmit(onSubmit)} noValidate>
         <h3 className="form-section-title">1. Drill Details</h3>
         <div className="form-grid">
           <div className="form-group">
             <label>Drill Type *</label>
-            <select className="form-input" value={drillType} onChange={(e) => setDrillType(e.target.value)}>
+            <select
+              className={`form-input ${errors.drillType ? 'input-error' : ''}`}
+              {...register('drillType')}
+            >
               <option value="">Select Type...</option>
               {drillTypes.map((type) => (<option key={type.id} value={type.option_value}>{type.option_value}</option>))}
             </select>
+            {errors.drillType && <p className="error-message">{errors.drillType.message}</p>}
           </div>
+
           <div className="form-group">
             <label>Site *</label>
-            <select className="form-input" value={site} onChange={(e) => setSite(e.target.value)}>
+            <select
+              className={`form-input ${errors.site ? 'input-error' : ''}`}
+              {...register('site')}
+            >
               <option value="">Select Site...</option>
               {sitesList.map((s) => (<option key={s.id} value={s.name}>{s.name}</option>))}
             </select>
+            {errors.site && <p className="error-message">{errors.site.message}</p>}
           </div>
-          <div className="form-group"><label>Area / Location</label><input type="text" className="form-input" value={area} onChange={(e) => setArea(e.target.value)} /></div>
-          <div className="form-group"><label>Date *</label><input type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-          <div className="form-group"><label>Time *</label><input type="time" className="form-input" value={time} onChange={(e) => setTime(e.target.value)} /></div>
-          <div className="form-group"><label>Duration (mins)</label><input type="number" className="form-input" value={duration} onChange={(e) => setDuration(e.target.value)} /></div>
+
+          <div className="form-group">
+            <label>Area / Location</label>
+            <input type="text" className="form-input" {...register('area')} />
+          </div>
+
+          <div className="form-group">
+            <label>Date *</label>
+            <input
+              type="date"
+              className={`form-input ${errors.date ? 'input-error' : ''}`}
+              {...register('date')}
+            />
+            {errors.date && <p className="error-message">{errors.date.message}</p>}
+          </div>
+
+          <div className="form-group">
+            <label>Time *</label>
+            <input
+              type="time"
+              className={`form-input ${errors.time ? 'input-error' : ''}`}
+              {...register('time')}
+            />
+            {errors.time && <p className="error-message">{errors.time.message}</p>}
+          </div>
+
+          <div className="form-group">
+            <label>Duration (mins)</label>
+            <input
+              type="number"
+              className={`form-input ${errors.duration ? 'input-error' : ''}`}
+              {...register('duration')}
+            />
+            {errors.duration && <p className="error-message">{errors.duration.message}</p>}
+          </div>
         </div>
 
         <h3 className="form-section-title mt-32">2. Participants & Scenario</h3>
         <div className="form-grid">
-          <div className="form-group"><label>Total Participants</label><input type="number" className="form-input" value={totalParticipants} onChange={(e) => setTotalParticipants(e.target.value)} /></div>
-          <div className="form-group"><label>Status</label><select className="form-input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="Planned">Planned</option><option value="Completed">Completed</option><option value="Cancelled">Cancelled</option></select></div>
-          <div className="form-group span-2"><label>Participants Names / Departments</label><textarea className="form-input" rows={2} placeholder="e.g., All site crew, 3 subcontractors" value={participantsNotes} onChange={(e) => setParticipantsNotes(e.target.value)}></textarea></div>
-          <div className="form-group span-2"><label>Scenario Description</label><textarea className="form-input" rows={3} placeholder="Describe the simulated scenario..." value={scenarioDescription} onChange={(e) => setScenarioDescription(e.target.value)}></textarea></div>
+          <div className="form-group">
+            <label>Total Participants</label>
+            <input
+              type="number"
+              className={`form-input ${errors.totalParticipants ? 'input-error' : ''}`}
+              {...register('totalParticipants')}
+            />
+            {errors.totalParticipants && <p className="error-message">{errors.totalParticipants.message}</p>}
+          </div>
+
+          <div className="form-group">
+            <label>Status</label>
+            <select className="form-input" {...register('status')}>
+              <option value="Planned">Planned</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+
+          <div className="form-group span-2">
+            <label>Participants Names / Departments</label>
+            <textarea
+              className="form-input"
+              rows={2}
+              placeholder="e.g., All site crew, 3 subcontractors"
+              {...register('participantsNotes')}
+            ></textarea>
+          </div>
+
+          <div className="form-group span-2">
+            <label>Scenario Description</label>
+            <textarea
+              className="form-input"
+              rows={3}
+              placeholder="Describe the simulated scenario..."
+              {...register('scenarioDescription')}
+            ></textarea>
+          </div>
         </div>
 
         <div className="findings-container mt-32">
           <div className="findings-header">
             <div><h3>Key Personnel</h3><p>Add the key personnel involved in this drill.</p></div>
-            <button type="button" onClick={addPersonnel} className="btn-primary btn-small"><Plus size={16} /> Add Personnel</button>
+            <button type="button" onClick={() => appendPersonnel(emptyPersonnel())} className="btn-primary btn-small">
+              <Plus size={16} /> Add Personnel
+            </button>
           </div>
-          {personnel.map((p) => (
-            <div key={p.id} className="witness-row" style={{ gridTemplateColumns: '1.5fr 2fr 2fr auto' }}>
-              <select className="form-input" value={p.role} onChange={(e) => updatePersonnel(p.id, 'role', e.target.value)}>
+
+          {personnelFields.map((field, index) => (
+            <div key={field.id} className="witness-row personnel-row">
+              <select
+                className={`form-input ${errors.personnel?.[index]?.role ? 'input-error' : ''}`}
+                {...register(`personnel.${index}.role`)}
+              >
                 <option value="Drill Coordinator">Drill Coordinator</option>
                 <option value="Safety Officer">Safety Officer</option>
                 <option value="Fire Warden">Fire Warden</option>
                 <option value="First Aider">First Aider</option>
                 <option value="Other">Other</option>
               </select>
-              <input type="text" className="form-input" placeholder="Name" value={p.name} onChange={(e) => updatePersonnel(p.id, 'name', e.target.value)} />
-              <input type="tel" className="form-input" placeholder="10-digit Contact" value={p.contact} onChange={(e) => { const val = e.target.value.replace(/\D/g, ''); if (val.length <= 10) updatePersonnel(p.id, 'contact', val); }} />
-              <button type="button" onClick={() => removePersonnel(p.id)} className="btn-icon danger"><Trash2 size={18} /></button>
+
+              <div className="personnel-row-name">
+                <input
+                  type="text"
+                  className={`form-input ${errors.personnel?.[index]?.name ? 'input-error' : ''}`}
+                  placeholder="Name"
+                  {...register(`personnel.${index}.name`)}
+                />
+                {errors.personnel?.[index]?.name && (
+                  <p className="error-message">{errors.personnel[index]?.name?.message}</p>
+                )}
+              </div>
+
+              <div className="personnel-row-contact">
+                <input
+                  type="tel"
+                  className={`form-input ${errors.personnel?.[index]?.contact ? 'input-error' : ''}`}
+                  placeholder="10-digit Contact"
+                  {...register(`personnel.${index}.contact`)}
+                />
+                {errors.personnel?.[index]?.contact && (
+                  <p className="error-message">{errors.personnel[index]?.contact?.message}</p>
+                )}
+              </div>
+
+              <button type="button" onClick={() => removePersonnel(index)} className="btn-icon danger">
+                <Trash2 size={18} />
+              </button>
             </div>
           ))}
         </div>
 
         <h3 className="form-section-title mt-32">3. Findings & Actions</h3>
-        <div className="form-group mb-16"><label>Findings / Observations</label><textarea className="form-input" rows={3} placeholder="What worked? What didn't?" value={findings} onChange={(e) => setFindings(e.target.value)}></textarea></div>
-        <div className="form-group mb-16"><label>Corrective Actions</label><textarea className="form-input" rows={3} value={correctiveActions} onChange={(e) => setCorrectiveActions(e.target.value)}></textarea></div>
+        <div className="form-group mb-16">
+          <label>Findings / Observations</label>
+          <textarea
+            className="form-input"
+            rows={3}
+            placeholder="What worked? What didn't?"
+            {...register('findings')}
+          ></textarea>
+        </div>
+
+        <div className="form-group mb-16">
+          <label>Corrective Actions</label>
+          <textarea className="form-input" rows={3} {...register('correctiveActions')}></textarea>
+        </div>
+
         <div className="checkbox-group">
-          <input type="checkbox" id="requiresCapa" checked={requiresCapa} onChange={(e) => setRequiresCapa(e.target.checked)} />
-          <label htmlFor="requiresCapa" className={requiresCapa ? 'text-danger' : ''}>Requires CAPA Action</label>
+          <input type="checkbox" id="requiresCapa" {...register('requiresCapa')} />
+          <label htmlFor="requiresCapa" className={requiresCapa ? 'text-danger' : ''}>
+            Requires CAPA Action
+          </label>
         </div>
 
         <h3 className="form-section-title mt-32">4. Evidence</h3>
-        {existingFile && <div className="mb-12"><a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Evidence</a></div>}
+        {existingFile && (
+          <div className="mb-12">
+            <a href={existingFile} target="_blank" rel="noreferrer" className="evidence-link">View Current Evidence</a>
+          </div>
+        )}
         <div className="upload-container">
-          <input type="file" id="drill-file" className="hidden-input" onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)} />
+          <input
+            type="file"
+            id="drill-file"
+            className="hidden-input"
+            onChange={(e) => setSelectedFile(e.target.files ? e.target.files[0] : null)}
+          />
           <label htmlFor="drill-file" className="upload-label">
             <Paperclip size={24} color="var(--text-muted)" />
-            <span className="upload-text">{selectedFile ? selectedFile.name : "Upload Photos / Scanned Drill Report"}</span>
+            <span className="upload-text">{selectedFile ? selectedFile.name : 'Upload Photos / Scanned Drill Report'}</span>
           </label>
         </div>
-      </div>
 
-      <div className="sticky-action-bar">
-        <Link to="/drills" className="btn-secondary">Cancel</Link>
-        <button className="btn-primary" onClick={handleSave}>Save Drill</button>
-      </div>
+        <div className="sticky-action-bar">
+          <Link to="/drills" className="btn-secondary">Cancel</Link>
+          <button type="submit" className="btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : 'Save Drill'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
