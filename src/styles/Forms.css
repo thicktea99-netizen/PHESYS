@@ -211,7 +211,7 @@
   margin-top: 24px;
 }
 
-.loading-state {
+.loading-state:has(.loading-spinner) {
   display: flex;
   flex-direction: column;
   align-items: center;

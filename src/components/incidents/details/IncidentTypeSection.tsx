@@ -19,6 +19,7 @@ interface IncidentTypeSectionProps {
   errors: FieldErrors<IncidentFormInput>;
   watch: UseFormWatch<IncidentFormInput>;
   setValue: UseFormSetValue<IncidentFormInput>;
+  quantityUnits: { id: string, option_value: string }[];
 }
 
 export default function IncidentTypeSection({
@@ -27,6 +28,7 @@ export default function IncidentTypeSection({
   errors,
   watch,
   setValue,
+  quantityUnits,
 }: IncidentTypeSectionProps) {
   if (!incidentType || incidentType === 'near-miss') return null;
 
@@ -41,9 +43,11 @@ export default function IncidentTypeSection({
         <VehicleDetails register={register} watch={watch} setValue={setValue} />
       ) : null}
       {incidentType === 'property' ? <PropertyDetails register={register} /> : null}
+      
       {incidentType === 'environmental' ? (
-        <EnvironmentalDetails register={register} errors={errors} />
+        <EnvironmentalDetails register={register} errors={errors} quantityUnits={quantityUnits} />
       ) : null}
+
       {incidentType === 'occupational-illness' ? (
         <OccupationalIllnessDetails register={register} />
       ) : null}

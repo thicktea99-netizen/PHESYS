@@ -1,38 +1,4 @@
-/* src/styles/TopBar.css */
 
-/* .topbar {
-  height: 64px;
-  background-color: #ffffff;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-} */
-
-/* .topbar {
-  /* Higher = more white / less image. Lower = more image. */
-  /* --topbar-overlay: rgba(255, 255, 255, 0.15); */
-  /* --overlay-left: rgba(255, 255, 255, 0.15);
-  --overlay-mid: rgba(255, 255, 255, 0.2);
-  --overlay-right: rgba(255, 255, 255, 0.02); */
-/*
-  height: 100px;
-  background-color: #ffffff; 
-  background-image:
-    linear-gradient(90deg, var(--overlay-left) 0%, var(--overlay-mid) 50%, var(--overlay-rigth) 100%),
-    url('/images/header_bg.png');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  border-bottom: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  column-gap: 16px;
-  align-items: center;
- 
-  padding: 0 24px;
-} */
 
 .topbar {
   height: 100px;
@@ -259,3 +225,9 @@
   .topbar-center { display: none; }
 }
 
+@media print {
+  .top-bar,
+  .topbar {
+    display: none !important;
+  }
+}

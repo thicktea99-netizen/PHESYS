@@ -61,6 +61,42 @@
   flex-wrap: wrap;
 }
 
+/* Stat icon color variants (replace inline backgroundColor/color) */
+.stat-icon-blue { background-color: #eff6ff; color: #2563eb; }
+.stat-icon-green { background-color: #d1fae5; color: #059669; }
+.stat-icon-amber { background-color: #fef3c7; color: #92400e; }
+.stat-icon-orange { background-color: #ffedd5; color: #9a3412; }
+.stat-icon-red { background-color: #fee2e2; color: #dc2626; }
+
+/* Filter helpers */
+.filter-search-box { flex: 1; }
+.filter-select-md { width: 180px; }
+
+/* Table action column */
+.col-actions { width: 50px; }
+
+
+/* Header with right-aligned action button */
+.header-with-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+/* Detail view text paragraph */
+.detail-text {
+  font-size: 0.875rem;
+  color: var(--text-main);
+  margin: 0;
+  line-height: 1.5;
+}
+.page-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 @media (max-width: 768px) {
   .mini-stats-grid {
     grid-template-columns: repeat(2, 1fr);

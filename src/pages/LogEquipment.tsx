@@ -9,6 +9,8 @@ import { equipmentSchema, type EquipmentFormInput, type EquipmentFormValues } fr
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function LogEquipment() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -123,7 +125,7 @@ export default function LogEquipment() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading equipiment..." />;
 
   return (
     <div>

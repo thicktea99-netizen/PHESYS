@@ -10,6 +10,8 @@ import NeedsAttention from '../components/NeedsAttention';
 import RecentActivity from '../components/RecentActivity';
 import '../styles/Dashboard.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function Dashboard() {
   const navigate = useNavigate();
   // Testing
@@ -270,7 +272,7 @@ export default function Dashboard() {
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}>Loading dashboard...</div>;
+  if (loading) return <LoadingState message="Loading dashboard ..." />;
 
   return (
     <div>

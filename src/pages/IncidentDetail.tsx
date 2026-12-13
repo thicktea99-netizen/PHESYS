@@ -5,6 +5,8 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/IncidentDetail.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function IncidentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ export default function IncidentDetail() {
     else alert("Status updated!");
   };
 
-  if (loading) return <div className="loading-state">Loading incident details...</div>;
+  if (loading) return <LoadingState message="Loading incident details..." />;
   if (!incident) return <div className="loading-state">Incident not found.</div>;
 
   return (

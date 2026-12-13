@@ -71,3 +71,104 @@
   color: var(--text-muted);
   margin: 0;
 }
+
+/* ============================================================
+   Checklist responses display
+   ============================================================ */
+
+.checklist-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.checklist-detail-item {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: #f9fafb;
+}
+
+.checklist-detail-question {
+  font-weight: 500;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.checklist-detail-num {
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+.checklist-detail-answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.checklist-detail-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.checklist-detail-notes {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  margin-top: 4px;
+}
+
+.answer-badge-neutral {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+.checklist-capa-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: #eff6ff;
+}
+
+.checklist-capa-link:hover {
+  background-color: #dbeafe;
+}
+
+.checklist-capa-link.missing {
+  color: var(--text-muted);
+  background-color: #f3f4f6;
+  cursor: default;
+}
+
+/* Header status badge */
+.status-badge-header {
+  font-size: 0.75rem;
+  padding: 6px 12px;
+}
+
+/* Inspection-level CAPA card */
+.inspection-capa-card {
+  border-left: 4px solid #2563eb;
+}
+
+.inspection-capa-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Utility: small left margin used inline */
+.ml-8 {
+  margin-left: 8px;
+}

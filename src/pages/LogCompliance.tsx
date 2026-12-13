@@ -9,6 +9,8 @@ import { complianceSchema, type ComplianceFormInput, type ComplianceFormValues }
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function LogCompliance() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -143,7 +145,7 @@ export default function LogCompliance() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading compliance record..." />;
 
   return (
     <div>

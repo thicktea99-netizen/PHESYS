@@ -9,6 +9,8 @@ import { hazardSchema, type HazardFormInput, type HazardFormValues } from '../li
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 const emptyPhoto = () => ({ id: Date.now(), caption: '' });
 
 export default function LogHazard() {
@@ -207,7 +209,7 @@ export default function LogHazard() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading hazard..." />;
 
   return (
     <div>

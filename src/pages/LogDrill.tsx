@@ -9,6 +9,12 @@ import { drillSchema, type DrillFormInput, type DrillFormValues } from '../lib/s
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
+
+
+
+
 const emptyPersonnel = () => ({
   id: Date.now(),
   role: 'Drill Coordinator',
@@ -204,7 +210,7 @@ export default function LogDrill() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading drill...</div>;
+  if (loading) return <LoadingState message="Loading drill..." />;
 
   return (
     <div>

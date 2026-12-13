@@ -8,6 +8,9 @@ import ProjectTable from '../components/projects/ProjectTable';
 import ProjectFilters from '../components/projects/ProjectFilters';
 import type { SiteData } from '../components/projects/ProjectSiteCard';
 import type { ContractorData } from '../components/projects/ProjectContractorCard';
+
+import ChecklistTemplateManager from '../components/settings/ChecklistTemplateManager';
+
 import '../styles/Forms.css';
 import '../styles/Settings.css';
 
@@ -43,12 +46,15 @@ const CATEGORIES = [
   { key: 'drill_type', label: 'Drill Types' },
   { key: 'training_type', label: 'Training Types' },
   { key: 'compliance_type', label: 'Compliance Types' },
+  { key: 'quantity_unit', label: 'Quantity Units' },
   { key: 'compliance_category', label: 'Compliance Categories' },
   { key: 'document_category', label: 'Document Categories' },
+  { key: 'contractor_type', label: 'Contractor Types' },
+  { key: 'prequalification_status', label: 'Prequalification Statuses' },
 ];
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<'projects' | 'dropdowns' | 'dashboard' | 'company' | 'targets'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'dropdowns' | 'checklists' | 'dashboard' | 'company' | 'targets'>('projects');
   
   // --- PROJECTS STATE ---
   const [projects, setProjects] = useState<Project[]>([]);
@@ -393,9 +399,14 @@ export default function Settings() {
         <button className={`tab ${activeTab === 'projects' ? 'active' : ''}`} onClick={() => setActiveTab('projects')}>
           <SettingsIcon size={16} /> Projects
         </button>
+
         <button className={`tab ${activeTab === 'dropdowns' ? 'active' : ''}`} onClick={() => setActiveTab('dropdowns')}>
           <SettingsIcon size={16} /> Dropdown Manager
         </button>
+        <button className={`tab ${activeTab === 'checklists' ? 'active' : ''}`} onClick={() => setActiveTab('checklists')}>
+          <SettingsIcon size={16} /> Checklist Templates
+        </button>
+
         <button className={`tab ${activeTab === 'dashboard' ? 'active' : ''}`} onClick={() => setActiveTab('dashboard')}>
           <SettingsIcon size={16} /> Dashboard Config
         </button>
@@ -482,6 +493,15 @@ export default function Settings() {
           </div>
         </div>
       )}
+
+
+      {/* CHECKLIST TEMPLATES TAB */}
+      {activeTab === 'checklists' && (
+        <ChecklistTemplateManager />
+      )}
+
+
+
 
       {/* DASHBOARD CONFIG TAB */}
       {activeTab === 'dashboard' && (

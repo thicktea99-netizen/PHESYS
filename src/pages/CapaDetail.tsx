@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/CapaDetail.css';
+import LoadingState from '../components/LoadingState';
 
 export default function CapaDetail() {
   const { id } = useParams();
@@ -82,7 +83,7 @@ export default function CapaDetail() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading action details...</div>;
+  if (loading) return <LoadingState message="Loading action details..." />;
   if (!action) return <div className="loading-state">Action not found.</div>;
 
   return (

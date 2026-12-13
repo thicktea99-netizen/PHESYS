@@ -49,6 +49,51 @@
   padding-top: 100px;
   color: var(--text-muted);
 }
+/* Inspection charts wrapper */
+.inspection-charts-wrapper {
+  margin-bottom: 24px;
+}
+
+.chart-time-selector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.chart-time-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.chart-time-buttons {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.chart-time-btn {
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: #ffffff;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chart-time-btn:hover {
+  background-color: #f9fafb;
+}
+
+.chart-time-btn.active {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
 
 /* Make it responsive for smaller screens */
 @media (max-width: 1024px) {

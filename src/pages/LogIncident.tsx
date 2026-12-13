@@ -23,6 +23,8 @@ export default function LogIncident() {
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [files, setFiles] = useState<Record<number, File | null>>({});
 
+  const [quantityUnits, setQuantityUnits] = useState<{ id: string, option_value: string }[]>([]);
+
   const {
     register,
     control,
@@ -60,12 +62,21 @@ export default function LogIncident() {
   const reportedToRegulator = watch('reportedToRegulator');
 
   useEffect(() => {
-    const fetchSites = async () => {
+    const fetchData = async () => {
       const { data: sitesData } = await supabase.from('sites').select('id, name').eq('status', 'active');
       if (sitesData) setSitesList(sitesData);
+
+      const { data: unitsData } = await supabase
+        .from('dropdown_options')
+        .select('id, option_value')
+        .eq('category', 'quantity_unit')
+        .order('option_value');
+      if (unitsData) setQuantityUnits(unitsData);
     };
-    fetchSites();
+    fetchData();
   }, []);
+
+  
 
   // Auto-set severity to catastrophic when fatality is selected
   useEffect(() => {
@@ -367,6 +378,7 @@ export default function LogIncident() {
           errors={errors}
           watch={watch}
           setValue={setValue}
+          quantityUnits={quantityUnits}
         />
 
         <h3 className="form-section-title mt-32">{actionsSectionNumber}. Actions & Regulatory Reporting</h3>

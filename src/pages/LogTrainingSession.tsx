@@ -9,6 +9,8 @@ import { trainingSessionSchema, type TrainingSessionFormInput, type TrainingSess
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function LogTrainingSession() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -123,7 +125,7 @@ export default function LogTrainingSession() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading training session..." />;
 
   return (
     <div>

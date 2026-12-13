@@ -22,7 +22,7 @@ export default function Sidebar() {
     if (location.pathname.startsWith('/inspections') || location.pathname.startsWith('/hazards') || location.pathname.startsWith('/permits') || location.pathname.startsWith('/ppe-checks') || location.pathname.startsWith('/equipment') || location.pathname.startsWith('/risk-assessments') || location.pathname.startsWith('/man-hours')) {
       setOpenGroups(prev => ({ ...prev, operations: true }));
     }
-    if (location.pathname.startsWith('/people') || location.pathname.startsWith('/toolbox-talks') || location.pathname.startsWith('/certifications')) {
+    if (location.pathname.startsWith('/contractors') || location.pathname.startsWith('/toolbox-talks') || location.pathname.startsWith('/certifications')) {
       setOpenGroups(prev => ({ ...prev, people: true }));
     }
     if (location.pathname.startsWith('/compliance') || location.pathname.startsWith('/documents') || location.pathname.startsWith('/audits')) {
@@ -120,19 +120,19 @@ export default function Sidebar() {
         {/* PEOPLE & COMPETENCY GROUP */}
         <div className="nav-group">
           <button 
-            className={`nav-item group-header ${isGroupActive(['/people', '/toolbox-talks', '/certifications']) || openGroups.people ? 'active-group' : ''}`}
+            className={`nav-item group-header ${isGroupActive(['/contractors', '/toolbox-talks', '/certifications']) || openGroups.people ? 'active-group' : ''}`}
             onClick={() => toggleGroup('people')}
           >
             <Users size={20} />
-            <span>People & Competency</span>
+            <span>Competency</span>
             {openGroups.people ? <ChevronDown size={16} style={{ marginLeft: 'auto' }} /> : <ChevronRight size={16} style={{ marginLeft: 'auto' }} />}
           </button>
           
           {openGroups.people && (
             <div className="nav-sub-group">
-              <Link to="/people" className={`nav-item ${location.pathname.startsWith('/people') ? 'active' : ''}`}>
+              <Link to="/contractors" className={`nav-item ${location.pathname.startsWith('/contractors') ? 'active' : ''}`}>
                 <Users size={18} />
-                <span>People & Contractors</span>
+                <span>Contractors</span>
               </Link>
 
               <Link to="/toolbox-talks" className={`nav-item ${location.pathname.startsWith('/toolbox-talks') ? 'active' : ''}`}>

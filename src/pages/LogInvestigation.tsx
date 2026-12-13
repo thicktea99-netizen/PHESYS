@@ -9,6 +9,8 @@ import { investigationSchema, type InvestigationFormInput, type InvestigationFor
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function LogInvestigation() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -105,7 +107,7 @@ export default function LogInvestigation() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading investigation..." />;
 
   return (
     <div>

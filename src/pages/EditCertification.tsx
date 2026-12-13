@@ -9,6 +9,8 @@ import { certificationSchema, type CertificationFormInput, type CertificationFor
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 
+import LoadingState from '../components/LoadingState';
+
 export default function EditCertification() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -115,7 +117,7 @@ export default function EditCertification() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading certification..." />;
 
   return (
     <div>

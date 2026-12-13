@@ -21,3 +21,10 @@
 .app-footer strong {
   color: var(--primary);
 }
+
+@media print {
+  footer,
+  .footer {
+    display: none !important;
+  }
+}

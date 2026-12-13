@@ -1,5 +1,5 @@
 // src/App.tsx
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Dashboard from './pages/Dashboard';
@@ -9,6 +9,7 @@ import IncidentDetail from './pages/IncidentDetail';
 import InspectionDetail from './pages/InspectionDetail';
 import LogInspection from './pages/LogInspection';
 import Inspections from './pages/Inspections';
+import InspectionReport from './pages/InspectionReport';
 import Capa from './pages/Capa';
 import LogCapa from './pages/LogCapa';
 import EditCapa from './pages/EditCapa';
@@ -32,7 +33,7 @@ import EditCertification from './pages/EditCertification';
 import Documents from './pages/Documents';
 import UploadDocument from './pages/UploadDocument';
 import Settings from './pages/Settings';
-import People from './pages/People';
+
 import Equipment from './pages/Equipment';
 import LogEquipment from './pages/LogEquipment';
 import RiskAssessments from './pages/RiskAssessments';
@@ -53,6 +54,11 @@ import LogTrainingSession from './pages/LogTrainingSession';
 
 import Inductions from './pages/Inductions';
 import LogInduction from './pages/LogInduction';
+
+import Contractors from './pages/Contractors';
+import LogContractor from './pages/LogContractor';
+import ContractorDetail from './pages/ContractorDetail';
+import LogContractorAudit from './pages/LogContractorAudit';
 
 import LoadingBar from './components/LoadingBar';
 
@@ -84,12 +90,23 @@ function App() {
               <Route path="/incidents/:id/investigation" element={<LogInvestigation />} />
               <Route path="/incidents/:id" element={<IncidentDetail />} />
 
-              {/* Inspections */}
-              <Route path="/inspections" element={<Inspections />} />
-              <Route path="/inspections/new" element={<LogInspection />} />
-              <Route path="/inspections/:id" element={<InspectionDetail />} />
+              {/* === Inspections === */}
+              <Route path="/inspections" element={<Inspections />} 
+              />
 
-              {/* CAPA */}
+              <Route path="/inspections/new" element={<LogInspection />} 
+              />
+
+              <Route path="/inspections/report" element={<InspectionReport />} 
+              />
+
+              <Route path="/inspections/:id" element={<InspectionDetail />} 
+              />
+
+              
+
+
+              {/* === CAPA === */}
               <Route path="/capa" element={<Capa />} 
               />
 
@@ -139,8 +156,13 @@ function App() {
               {/* Settings */}
               <Route path="/settings" element={<Settings />} />
 
-              {/* People */}
-              <Route path="/people" element={<People />} />
+              {/* Contractor */}
+              <Route path="/contractors" element={<Contractors />} />
+              <Route path="/contractors/new" element={<LogContractor />} />
+              <Route path="/contractors/:id" element={<ContractorDetail />} />
+              <Route path="/contractors/:id/edit" element={<LogContractor />} />
+              <Route path="/contractors/:id/audit" element={<LogContractorAudit />} />
+              <Route path="/contractors" element={<Navigate to="/contractors" replace />} />
 
               {/* Equipment */}
               <Route path="/equipment" element={<Equipment />} 

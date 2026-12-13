@@ -5,6 +5,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import '../styles/Forms.css';
 import '../styles/LogInspection.css';
+import LoadingState from '../components/LoadingState';
 
 export default function LogInduction() {
   const { id } = useParams();
@@ -86,7 +87,7 @@ export default function LogInduction() {
     }
   };
 
-  if (loading) return <div style={{ padding: '40px' }}>Loading...</div>;
+  if (loading) return <LoadingState message="Loading induction..." />;
 
   return (
     <div>

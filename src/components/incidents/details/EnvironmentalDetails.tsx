@@ -5,9 +5,10 @@ import type { IncidentFormInput } from '../../../lib/schemas/incident.schema';
 interface EnvironmentalDetailsProps {
   register: UseFormRegister<IncidentFormInput>;
   errors: FieldErrors<IncidentFormInput>;
+  quantityUnits: { id: string, option_value: string }[];
 }
 
-export default function EnvironmentalDetails({ register, errors }: EnvironmentalDetailsProps) {
+export default function EnvironmentalDetails({ register, errors, quantityUnits }: EnvironmentalDetailsProps) {
   return (
     <div className="dynamic-section bg-green">
       <div className="form-grid">
@@ -38,10 +39,9 @@ export default function EnvironmentalDetails({ register, errors }: Environmental
           <label>Unit</label>
           <select className="form-input" {...register('environmental.quantityUnit')}>
             <option value="">Select...</option>
-            <option value="Litres">Litres</option>
-            <option value="kg">kg</option>
-            <option value="m³">m³</option>
-            <option value="Units">Units</option>
+            {quantityUnits.map((unit) => (
+              <option key={unit.id} value={unit.option_value}>{unit.option_value}</option>
+            ))}
           </select>
         </div>
 

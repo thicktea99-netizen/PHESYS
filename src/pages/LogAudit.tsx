@@ -6,6 +6,8 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
 
+import LoadingState from '../components/LoadingState';
+
 import { auditSchema, type AuditFormInput, type AuditFormValues, type AuditFindingValues } from '../lib/schemas/audit.schema';
 
 import '../styles/Forms.css';
@@ -222,7 +224,7 @@ export default function LogAudit() {
     }
   };
 
-  if (loading) return <div className="loading-state">Loading audit...</div>;
+  if (loading) return <LoadingState message="Loading audit..." />;
 
   return (
     <div>

@@ -10,6 +10,8 @@ import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 import '../styles/RiskAssessment.css';
 
+import LoadingState from '../components/LoadingState';
+
 const emptyJsaHazard = () => ({ id: Date.now(), hazard_description: '', consequence: '', initial_controls: '' });
 const emptyStep = (stepNumber: number) => ({
   id: Date.now(),
@@ -318,7 +320,7 @@ export default function LogRiskAssessment() {
     return 'severity-critical';
   };
 
-  if (loading) return <div className="loading-state">Loading...</div>;
+  if (loading) return <LoadingState message="Loading risk assessment..." />;
 
   return (
     <div>
