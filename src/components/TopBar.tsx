@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Siren } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { readSelection } from '../lib/selection';
 import EmergencyModal from './EmergencyModal';
 import { useAuth } from '../auth/AuthContext';
 import { LogOut } from 'lucide-react';
@@ -43,8 +44,10 @@ export default function TopBar() {
   }, []);
 
   useEffect(() => {
+    let latest = 0; // ignore slow responses from an earlier selection
     const fetchHeaderData = async () => {
-      const selectedSite = localStorage.getItem('selectedSite') || 'All';
+      const request = ++latest;
+      const { project: selectedProject, site: selectedSite } = readSelection();
 
       // Fetch global emergency contacts
       const { data: contacts } = await supabase.from('emergency_contacts').select('*').order('service_type');
@@ -55,31 +58,34 @@ export default function TopBar() {
       if (selectedSite !== 'All') {
         query = query.eq('name', selectedSite);
       } else {
+        if (selectedProject !== 'All') query = query.eq('project_id', selectedProject);
         query = query.limit(1);
       }
 
       const { data: sites } = await query;
 
-      // Project name only makes sense when one specific site is selected
-      let projectName = '';
+      let projectId = selectedProject !== 'All' ? selectedProject : '';
 
-      if (sites && sites.length > 0) {
-        const site = sites[0];
+      const site = sites?.[0];
+      // Always set this, so a previous site's details never linger
+      if (request === latest) {
         setEmergencyInfo({
-          assemblyPoint: site.assembly_point || '',
-          hospital: site.hospital_name || '',
-          hospitalPhone: site.hospital_phone || '',
-          firstAider: site.first_aider_present || false
+          assemblyPoint: site?.assembly_point || '',
+          hospital: site?.hospital_name || '',
+          hospitalPhone: site?.hospital_phone || '',
+          firstAider: site?.first_aider_present || false
         });
+      }
+      if (selectedSite !== 'All' && site?.project_id) projectId = site.project_id;
 
-        if (selectedSite !== 'All' && site.project_id) {
-          const { data: project } = await supabase
-            .from('projects')
-            .select('project_name')
-            .eq('id', site.project_id)
-            .maybeSingle();
-          projectName = project?.project_name || '';
-        }
+      let projectName = '';
+      if (projectId) {
+        const { data: project } = await supabase
+          .from('projects')
+          .select('project_name')
+          .eq('id', projectId)
+          .maybeSingle();
+        projectName = project?.project_name || '';
       }
 
       // Officer and company details come from Settings > Company Profile
@@ -89,11 +95,21 @@ export default function TopBar() {
         .limit(1)
         .maybeSingle();
 
+      // The sites in the current selection, shown under the title
+      let siteNames = [selectedSite];
+      if (selectedSite === 'All') {
+        let namesQuery = supabase.from('sites').select('name').eq('status', 'active').order('name');
+        if (selectedProject !== 'All') namesQuery = namesQuery.eq('project_id', selectedProject);
+        const { data: names } = await namesQuery;
+        siteNames = (names || []).map((s) => s.name);
+      }
+
+      if (request !== latest) return;
       setHeaderInfo({
         officerName: profile?.officer_name || '',
         companyName: profile?.company_name || '',
         projectName,
-        siteLabel: selectedSite === 'All' ? 'All Sites' : selectedSite
+        siteLabel: siteNames.join(', ') || 'No sites yet'
       });
     };
     fetchHeaderData();
@@ -133,7 +149,7 @@ export default function TopBar() {
       <header className="topbar">
         <div className="topbar-left">
           <h2 title={title}>{title}</h2>
-          <p className="topbar-meta">{headerInfo.siteLabel}</p>
+          <p className="topbar-meta topbar-sites" title={headerInfo.siteLabel}>{headerInfo.siteLabel}</p>
         </div>
         <div className="topbar-center">
           <p className="topbar-greeting">

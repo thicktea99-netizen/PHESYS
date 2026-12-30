@@ -40,6 +40,7 @@ const findingStatusEnum = z.enum(
 
 export const auditFindingSchema = z.object({
   id: z.number(),
+  dbId: z.union([z.string(), z.number()]).optional(), // set once the row exists in the database
   findingType: findingTypeEnum,
   severity: findingSeverityEnum,
   description: requiredString('Description is required'),

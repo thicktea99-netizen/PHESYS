@@ -1,11 +1,12 @@
 // src/pages/LogAudit.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, Trash2, Paperclip } from 'lucide-react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../lib/supabase';
 
+import { saveAuditDetails } from '../lib/saveAudit';
 import LoadingState from '../components/LoadingState';
 
 import { auditSchema, type AuditFormInput, type AuditFormValues, type AuditFindingValues } from '../lib/schemas/audit.schema';
@@ -29,6 +30,7 @@ export default function LogAudit() {
   const { id } = useParams();
   const navigate = useNavigate();
 
+  const createdId = useRef<string | undefined>(undefined);
   const [existingFile, setExistingFile] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
@@ -40,6 +42,7 @@ export default function LogAudit() {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<AuditFormInput, unknown, AuditFormValues>({
     resolver: zodResolver(auditSchema),
@@ -84,8 +87,9 @@ export default function LogAudit() {
       const { data: auditData, error } = await supabase.from('audits').select('*').eq('id', id).single();
       if (error) throw error;
 
-      const { data: teamData } = await supabase.from('audit_team').select('*').eq('audit_id', id);
-      const { data: findingsData } = await supabase.from('audit_findings').select('*').eq('audit_id', id);
+      const { data: teamData, error: teamError } = await supabase.from('audit_team').select('*').eq('audit_id', id);
+      const { data: findingsData, error: findingsError } = await supabase.from('audit_findings').select('*').eq('audit_id', id);
+      if (teamError || findingsError) throw teamError || findingsError;
 
       reset({
         title: auditData.title || '',
@@ -103,6 +107,7 @@ export default function LogAudit() {
         })),
         findings: (findingsData || []).map((f, index) => ({
           id: Date.now() + index + 100,
+          dbId: f.id,
           findingType: (f.finding_type || 'Non-Conformance') as AuditFindingValues['findingType'],
           severity: (f.severity || 'Medium') as AuditFindingValues['severity'],
           description: f.description || '',
@@ -133,7 +138,7 @@ export default function LogAudit() {
         reportUrl = urlData.publicUrl;
       }
 
-      let auditId = id;
+      let auditId = id ?? createdId.current;
       let auditNumber: number | null = null;
 
       if (!auditId) {
@@ -149,6 +154,7 @@ export default function LogAudit() {
         }]).select().single();
         if (error) throw error;
         auditId = data.id;
+        createdId.current = data.id; // a retry updates this audit instead of creating another
         auditNumber = data.audit_number;
 
         await supabase.from('audit_logs').insert([{
@@ -168,56 +174,20 @@ export default function LogAudit() {
           report_url: reportUrl || null,
         }).eq('id', auditId);
         if (error) throw error;
-        await supabase.from('audit_team').delete().eq('audit_id', auditId);
-        await supabase.from('audit_findings').delete().eq('audit_id', auditId);
-
-        const { data: existing } = await supabase.from('audits').select('audit_number').eq('id', auditId).single();
-        auditNumber = existing?.audit_number ?? null;
+        const { data: existing, error: numberError } = await supabase.from('audits').select('audit_number').eq('id', auditId).single();
+        if (numberError) throw numberError;
+        auditNumber = existing.audit_number;
       }
 
-      // Save auditors
-      const auditorData = values.auditors.map(a => ({
-        audit_id: auditId,
-        auditor_name: a.name,
-        auditor_role: a.role ?? null,
-        auditor_contact: a.contact ?? null,
-      }));
-      const { error: audError } = await supabase.from('audit_team').insert(auditorData);
-      if (audError) throw audError;
-
-      // Save findings + optional CAPA
-      if (values.findings.length > 0) {
-        const findingsData = values.findings.map(f => ({
-          audit_id: auditId,
-          finding_type: f.findingType,
-          description: f.description,
-          severity: f.severity,
-          responsible_person: f.responsiblePerson ?? null,
-          due_date: f.dueDate ?? null,
-          status: f.status,
-          requires_capa: f.requiresCapa,
-        }));
-        const { error: findError } = await supabase.from('audit_findings').insert(findingsData);
-        if (findError) throw findError;
-
-        const capaFindings = values.findings.filter(f => f.requiresCapa);
-        if (capaFindings.length > 0) {
-          const capaData = capaFindings.map(f => ({
-            action_title: `Audit Finding: ${f.findingType}`,
-            description: f.description,
-            source_type: 'Audit',
-            source_reference: `AUD-${auditNumber ? String(auditNumber).padStart(4, '0') : (id ? 'EDIT' : 'NEW')}`,
-            action_type: 'Corrective',
-            priority: f.severity,
-            owner: f.responsiblePerson || 'Unassigned',
-            due_date: f.dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            status: 'open',
-          }));
-          await supabase.from('capa_actions').insert(capaData);
-        }
-      }
-
-      alert('Audit saved successfully!');
+      const warning = await saveAuditDetails(
+        supabase,
+        auditId!,
+        `AUD-${String(auditNumber).padStart(4, '0')}`,
+        values,
+        (index, dbId) => setValue(`findings.${index}.dbId`, dbId),
+      );
+      if (warning) alert(warning);
+      else alert('Audit saved successfully!');
       navigate('/audits');
     } catch (error: any) {
       alert('Error saving: ' + error.message);

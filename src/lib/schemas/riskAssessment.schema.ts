@@ -23,6 +23,7 @@ export const jsaHazardSchema = z.object({
 
 export const jsaStepSchema = z.object({
   id: z.number(),
+  dbId: z.union([z.string(), z.number()]).optional(), // set once the row exists in the database
   step_number: z.number().int(),
   step_description: requiredString('Step description is required'),
   hazards: z.array(jsaHazardSchema).default([]),

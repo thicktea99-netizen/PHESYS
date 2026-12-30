@@ -2,6 +2,9 @@
 import { useState, useEffect } from 'react';
 import {useNavigate} from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { readSelection, saveSelection } from '../lib/selection';
+import { unwrap } from '../lib/dbHelpers';
+import { isLti, manHourStats, monthlyTrend, toDateKey } from '../lib/dashboardMetrics';
 import { Plus } from 'lucide-react';
 import StatCard from '../components/StatCard';
 import IncidentChart from '../components/IncidentChart';
@@ -20,14 +23,14 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
-  const [selectedSite, setSelectedSite] = useState('All');
+  const [selectedSite, setSelectedSite] = useState(() => readSelection().site);
   const [dateRange, setDateRange] = useState('This Week');
 
   const [stats, setStats] = useState({
     totalManHours: 0, safeManHours: 0, workforce: 0,
     incidents: 0, inspections: 0, capaOutstanding: 0,
-    ltifr: 0, ltifrTarget: 2.0, daysWithoutLTI: 0,
-    overallCompliance: 0, tbtCount: 0, tbtAttendees: 0,
+    ltifr: null as number | null, ltifrTarget: 2.0, daysWithoutLTI: 0,
+    tbtCount: 0, tbtAttendees: 0,
     trainingCount: 0,
   });
 
@@ -36,18 +39,17 @@ export default function Dashboard() {
   
   const [needsAttention, setNeedsAttention] = useState<any[]>([]);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState('');
 
   // Project state 
   const [filteredSites, setFilteredSites] = useState<{ id: string, name: string }[]>([]);
 
   const [projectsList, setProjectsList] = useState<{ id: string, project_name: string }[]>([]);
-  const [selectedProject, setSelectedProject] = useState('All');
+  const [selectedProject, setSelectedProject] = useState(() => readSelection().project);
 
 
 
     useEffect(() => {
-    const savedSite = localStorage.getItem('selectedSite');
-    if (savedSite) setSelectedSite(savedSite);
     fetchSites();
     fetchDashboardData();
 
@@ -75,14 +77,31 @@ export default function Dashboard() {
   useEffect(() => {
     const fetchProjects = async () => {
       const { data } = await supabase.from('projects').select('id, project_name').eq('status', 'active');
-      if (data) setProjectsList(data);
+      if (data) {
+        setProjectsList(data);
+        // Forget a remembered project that no longer exists
+        const { project } = readSelection();
+        if (project !== 'All' && !data.some(p => p.id === project)) {
+          setSelectedProject('All');
+          setSelectedSite('All');
+          saveSelection('All', 'All');
+        }
+      }
     };
     fetchProjects();
   }, []);
 
   const fetchSites = async () => {
     const { data } = await supabase.from('sites').select('id, name, project_id').eq('status', 'active');
-    if (data) setSitesList(data);
+    if (data) {
+      setSitesList(data);
+      // Forget a remembered site that no longer exists
+      const { project, site } = readSelection();
+      if (site !== 'All' && !data.some(s => s.name === site)) {
+        setSelectedSite('All');
+        saveSelection(project, 'All');
+      }
+    }
   };
 
   const getDateRange = () => {
@@ -92,181 +111,105 @@ export default function Dashboard() {
     else if (dateRange === 'This Month') start = new Date(now.getFullYear(), now.getMonth(), 1);
     else if (dateRange === 'This Quarter') start = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
     else if (dateRange === 'This Year') start = new Date(now.getFullYear(), 0, 1);
-    return start.toISOString().split('T')[0];
+    return toDateKey(start);
   };
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const startDate = getDateRange();
-      const siteFilter = selectedSite === 'All' ? null : selectedSite;
+      const endDate = toDateKey(new Date());
 
-      // If a project is selected, get all sites for that project
-      let projectSites: string[] = [];
-      if (selectedProject !== 'All') {
-        const { data: sitesData } = await supabase
-          .from('sites')
-          .select('name')
-          .eq('project_id', selectedProject);
-        projectSites = (sitesData || []).map(s => s.name);
+      // Which sites to count. null means every site.
+      let siteNames: string[] | null = null;
+      if (selectedSite !== 'All') {
+        siteNames = [selectedSite];
+      } else if (selectedProject !== 'All') {
+        const rows = unwrap(await supabase.from('sites').select('name').eq('project_id', selectedProject)) ?? [];
+        siteNames = rows.map(s => s.name);
       }
+      const bySite = (query: any, column = 'site') => (siteNames ? query.in(column, siteNames) : query);
+      const rowsOf = async (query: PromiseLike<any>): Promise<any[]> => unwrap<any>(await query) ?? [];
 
-      // Fetch dashboard config (alerts and activity toggles)
-      const { data: alertsConfig } = await supabase.from('dashboard_alerts').select('*');
-      const { data: activityConfig } = await supabase.from('dashboard_activity_modules').select('*');
-      const activeAlerts = alertsConfig?.filter(a => a.is_active).map(a => a.alert_key) || [];
-      const activeActivity = activityConfig?.filter(a => a.is_active).map(a => a.module_key) || [];
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5, 1);
+      const hoursFrom = [toDateKey(sixMonthsAgo), startDate].sort()[0];
 
-      // Fetch targets
-      const { data: targetsData } = await supabase.from('targets').select('*');
-      const ltifrTargetValue = parseFloat(targetsData?.find(t => t.indicator_key === 'ltifr')?.target_value?.toString() || '2.0');
+      const [
+        alertsConfig, activityConfig, targetsData, hours, incidentsList, ltis,
+        inspections, capaList, hazardsList, permitsList, tbtList, trainings, logs,
+      ] = await Promise.all([
+        rowsOf(supabase.from('dashboard_alerts').select('*')),
+        rowsOf(supabase.from('dashboard_activity_modules').select('*')),
+        rowsOf(supabase.from('targets').select('*')),
+        rowsOf(bySite(supabase.from('man_hours').select('date, total_hours, personnel_count').gte('date', hoursFrom))),
+        rowsOf(bySite(supabase.from('incidents').select('*').gte('date_of_occurrence', startDate).lte('date_of_occurrence', endDate))),
+        rowsOf(bySite(supabase.from('incidents').select('date_of_occurrence').in('incident_type', ['lti', 'fatality']).order('date_of_occurrence', { ascending: false }))),
+        rowsOf(bySite(supabase.from('inspections').select('*').gte('date', startDate).lte('date', endDate))),
+        rowsOf(bySite(supabase.from('capa_actions').select('*'))),
+        rowsOf(bySite(supabase.from('hazards').select('*').eq('status', 'open'), 'project_site')),
+        rowsOf(bySite(supabase.from('permits').select('*').eq('status', 'Active'))),
+        rowsOf(bySite(supabase.from('toolbox_talks').select('*').gte('date', startDate).lte('date', endDate))),
+        rowsOf(supabase.from('certifications').select('id').gte('created_at', startDate)),
+        rowsOf(supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(20)),
+      ]);
 
-      // 1. Weekly Snapshot
-      const { data: snapshots } = await supabase.from('weekly_snapshots').select('*').order('week_start_date', { ascending: false }).limit(1);
-      const currentSnapshot = snapshots && snapshots.length > 0 ? snapshots[0] : null;
-      
-      if (currentSnapshot) {
-        setStats(prev => ({ 
-          ...prev, 
-          totalManHours: currentSnapshot.total_man_hours, 
-          safeManHours: currentSnapshot.safe_man_hours, 
-          workforce: currentSnapshot.total_workforce 
-        }));
-      }
-
-      // 2. Incidents
-      let incQuery = supabase.from('incidents').select('*').gte('date_of_occurrence', startDate);
-      if (siteFilter) incQuery = incQuery.eq('site', siteFilter);
-
-      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
-
-      const { data: incidents } = await incQuery;
-      const incidentsList = incidents || [];
-      const incCount = incidentsList.length;
+      const activeAlerts = alertsConfig.filter(a => a.is_active).map(a => a.alert_key);
+      const activeActivity = activityConfig.filter(a => a.is_active).map(a => a.module_key);
+      const ltifrTargetValue = parseFloat(targetsData.find(t => t.indicator_key === 'ltifr')?.target_value?.toString() || '2.0');
 
       const breakdown: { [key: string]: number } = {};
-      incidentsList.forEach(inc => { 
-        const type = inc.incident_type || 'Unknown'; 
-        breakdown[type] = (breakdown[type] || 0) + 1; 
+      incidentsList.forEach(inc => {
+        const type = inc.incident_type || 'Unknown';
+        breakdown[type] = (breakdown[type] || 0) + 1;
       });
       setIncidentBreakdown(Object.keys(breakdown).map(key => ({ name: key, count: breakdown[key] })));
 
-      // Days without LTI
-      const { data: ltiData } = await supabase.from('incidents').select('date_of_occurrence').eq('incident_type', 'lti').order('date_of_occurrence', { ascending: false }).limit(1);
-      let daysWithout = 0;
-      if (ltiData && ltiData.length > 0) {
-        const lastLTI = new Date(ltiData[0].date_of_occurrence);
-        daysWithout = Math.max(0, Math.floor((new Date().getTime() - lastLTI.getTime()) / (1000 * 3600 * 24)));
-      }
+      const ltiDates: string[] = ltis.map(l => l.date_of_occurrence.slice(0, 10));
+      const lastLti = ltiDates[0] ?? null;
+      const daysWithout = lastLti
+        ? Math.max(0, Math.floor((Date.now() - new Date(lastLti).getTime()) / (1000 * 3600 * 24)))
+        : null;
 
-      // 3. Inspections
-      let inspQuery = supabase.from('inspections').select('*').gte('date', startDate);
-      if (siteFilter) inspQuery = inspQuery.eq('site', siteFilter);
+      const hourStats = manHourStats(
+        hours.filter(h => h.date >= startDate && h.date <= endDate),
+        incidentsList.filter(i => isLti(i.incident_type)).length,
+        lastLti,
+      );
+      setManHoursTrend(monthlyTrend(hours, ltiDates));
 
-      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
-
-      const { data: inspections } = await inspQuery;
-      const inspCount = (inspections || []).length;
-
-      // 4. CAPA
-      const { data: capaActions } = await supabase.from('capa_actions').select('*');
-      const capaList = capaActions || [];
-      const openCapa = capaList.filter(c => c.status === 'open' || c.status === 'in progress');
-      const overdueCapa = capaList.filter(c => c.due_date && new Date(c.due_date) < new Date() && c.status !== 'closed');
-
-      
-      // 5. Hazards & Permits (Needs Attention)
-      let hazQuery = supabase.from('hazards').select('*').eq('status', 'open');
-      if (siteFilter) hazQuery = hazQuery.eq('project_site', siteFilter);
-
-      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
-
-      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
-
-      const { data: hazards } = await hazQuery;
-      const hazardsList = hazards || [];
-
-      let permQuery = supabase.from('permits').select('*').eq('status', 'Active');
-      if (siteFilter) permQuery = permQuery.eq('site', siteFilter);
-      const { data: permits } = await permQuery;
-      const permitsList = permits || [];
-
-      // 6. TBTs & Training
-      let tbtQuery = supabase.from('toolbox_talks').select('*').gte('date', startDate);
-      if (siteFilter) tbtQuery = tbtQuery.eq('site', siteFilter);
-
-      if (projectSites.length > 0) incQuery = incQuery.in('site', projectSites);
-      const { data: tbts } = await tbtQuery;
-      const tbtList = tbts || [];
-      const tbtAttendees = tbtList.reduce((sum, t) => sum + (t.attendee_count || 0), 0);
-
-      const { data: trainings } = await supabase.from('certifications').select('*').gte('created_at', startDate);
-      const trainingCount = (trainings || []).length;
-
-      // 7. LTIFR Calculation
-      const ltiCount = incidentsList.filter(i => i.incident_type === 'lti').length;
-      const totalHours = currentSnapshot?.total_man_hours || 1;
-      const ltifr = (ltiCount * 1000000) / totalHours;
-
-      // 8. Compliance (simplified)
-      const overall = 94;
-
-      // 9. Needs Attention (filtered by activeAlerts)
-      const attention = [];
-      if (activeAlerts.includes('capa_overdue') && overdueCapa.length > 0) {
-        attention.push({ label: 'CAPA Overdue', count: overdueCapa.length, link: '/capa' });
-      }
+      const openCapa = capaList.filter(c => c.status !== 'closed');
+      const overdueCapa = openCapa.filter(c => c.due_date && c.due_date < endDate);
       const openIncidents = incidentsList.filter(i => i.status !== 'closed').length;
-      if (activeAlerts.includes('incidents_open') && openIncidents > 0) {
-        attention.push({ label: 'Open Incidents', count: openIncidents, link: '/incidents' });
-      }
-      if (activeAlerts.includes('permits_active') && permitsList.length > 0) {
-        attention.push({ label: 'Active Permits', count: permitsList.length, link: '/permits' });
-      }
-      if (activeAlerts.includes('hazards_open') && hazardsList.length > 0) {
-        attention.push({ label: 'Open Hazards', count: hazardsList.length, link: '/hazards' });
-      }
-      const openInspections = inspections?.length || 0;
-      if (activeAlerts.includes('inspections_open') && openInspections > 0) {
-        attention.push({ label: 'Open Inspections', count: openInspections, link: '/inspections' });
-      }
+
+      const attention = [
+        { key: 'capa_overdue', label: 'CAPA Overdue', count: overdueCapa.length, link: '/capa' },
+        { key: 'incidents_open', label: 'Open Incidents', count: openIncidents, link: '/incidents' },
+        { key: 'permits_active', label: 'Active Permits', count: permitsList.length, link: '/permits' },
+        { key: 'hazards_open', label: 'Open Hazards', count: hazardsList.length, link: '/hazards' },
+        { key: 'inspections_open', label: 'Open Inspections', count: inspections.filter(i => i.status !== 'closed').length, link: '/inspections' },
+      ].filter(a => activeAlerts.includes(a.key) && a.count > 0);
       setNeedsAttention(attention);
 
-      // 10. Recent Activity (filtered by activeActivity)
-      const { data: logs } = await supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(20);
-      const filteredLogs = (logs || []).filter(log => {
-        if (log.module === 'Incidents' && !activeActivity.includes('incidents')) return false;
-        if (log.module === 'Inspections' && !activeActivity.includes('inspections')) return false;
-        if (log.module === 'Hazards' && !activeActivity.includes('hazards')) return false;
-        if (log.module === 'Permits' && !activeActivity.includes('permits')) return false;
-        if (log.module === 'CAPA' && !activeActivity.includes('capa')) return false;
-        return true;
-      }).slice(0, 5);
+      const moduleKeys: Record<string, string> = { Incidents: 'incidents', Inspections: 'inspections', Hazards: 'hazards', Permits: 'permits', CAPA: 'capa' };
+      setRecentActivity(logs
+        .filter(log => !moduleKeys[log.module] || activeActivity.includes(moduleKeys[log.module]))
+        .slice(0, 5)
+        .map(log => ({ text: `${log.action}: ${log.reference}`, time: new Date(log.created_at).toLocaleString() })));
 
-      setRecentActivity(filteredLogs.map(log => ({
-        text: `${log.action}: ${log.reference}`,
-        time: new Date(log.created_at).toLocaleString()
-      })));
-
-      // 11. Man-Hours Trend
-      setManHoursTrend([
-        { month: 'Jun', totalHours: 4000, safeHours: 4000 },
-        { month: 'Jul', totalHours: 5200, safeHours: 5200 },
-        { month: 'Aug', totalHours: 4800, safeHours: 4780 },
-        { month: 'Sep', totalHours: 6100, safeHours: 6100 },
-        { month: 'Oct', totalHours: 5400, safeHours: 5400 },
-        { month: 'Nov', totalHours: totalHours, safeHours: currentSnapshot?.safe_man_hours || totalHours },
-      ]);
-
-      setStats(prev => ({
-        ...prev, incidents: incCount, inspections: inspCount,
-        capaOutstanding: openCapa.length, ltifr: ltifr, ltifrTarget: ltifrTargetValue,
-        daysWithoutLTI: daysWithout, overallCompliance: overall,
-        tbtCount: tbtList.length, tbtAttendees: tbtAttendees, trainingCount: trainingCount,
-      }));
-
+      setStats({
+        ...hourStats,
+        incidents: incidentsList.length, inspections: inspections.length,
+        capaOutstanding: openCapa.length, ltifrTarget: ltifrTargetValue,
+        daysWithoutLTI: daysWithout ?? 0,
+        tbtCount: tbtList.length,
+        tbtAttendees: tbtList.reduce((total, t) => total + (t.attendee_count || 0), 0),
+        trainingCount: trainings.length,
+      });
     } catch (error: any) {
-      console.error("Dashboard error: ", error.message);
+      console.error('Dashboard error:', error.message);
+      setLoadError(error.message);
     } finally {
       setLoading(false);
     }
@@ -285,6 +228,7 @@ export default function Dashboard() {
           <select className="form-input" value={selectedProject} onChange={(e) => {
             setSelectedProject(e.target.value);
             setSelectedSite('All');
+            saveSelection(e.target.value, 'All');
           }} style={{ width: '200px' }}>
             <option value="All">All Projects</option>
             {projectsList.map(p => <option key={p.id} value={p.id}>{p.project_name}</option>)}
@@ -294,7 +238,7 @@ export default function Dashboard() {
           {/* Site Filter */}
           <select className="form-input" value={selectedSite} onChange={(e) => {
             setSelectedSite(e.target.value);
-            localStorage.setItem('selectedSite', e.target.value);
+            saveSelection(selectedProject, e.target.value);
           }} style={{ width: '200px' }}>
             <option value="All">All Sites</option>
             {filteredSites.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
@@ -309,6 +253,10 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {loadError && (
+        <p className="error-message">Could not load the dashboard, so these figures may be wrong: {loadError}</p>
+      )}
+
       {/* QUICK ACTIONS */}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
         <button className="btn-primary" onClick={() => navigate('/incidents/new')}><Plus size={16} /> Log Incident</button>
@@ -319,20 +267,20 @@ export default function Dashboard() {
 
       {/* ROW 1: STAT CARDS */}
       <div className="dashboard-grid">
-        <StatCard title="Total Man-Hours" value={stats.totalManHours.toLocaleString()} trend="flat" trendValue="0" />
-        <StatCard title="Safe Man-Hours" value={stats.safeManHours.toLocaleString()} trend="flat" trendValue="0" />
-        <StatCard title="Avg Daily Workforce" value={stats.workforce.toString()} trend="flat" trendValue="0" />
-        <StatCard title="Incidents" value={stats.incidents.toString()} trend="flat" trendValue="0" variant="danger" />
-        <StatCard title="Inspections" value={stats.inspections.toString()} trend="flat" trendValue="0" />
-        <StatCard title="CAPA Outstanding" value={stats.capaOutstanding.toString()} trend="flat" trendValue="0" variant="success" />
+        <StatCard title="Total Man-Hours" value={stats.totalManHours.toLocaleString()} />
+        <StatCard title="Safe Man-Hours" value={stats.safeManHours.toLocaleString()} />
+        <StatCard title="Avg Daily Workforce" value={stats.workforce.toString()} />
+        <StatCard title="Incidents" value={stats.incidents.toString()} variant="danger" />
+        <StatCard title="Inspections" value={stats.inspections.toString()} />
+        <StatCard title="CAPA Outstanding" value={stats.capaOutstanding.toString()} variant="success" />
       </div>
 
       {/* ROW 2: COMPACT KPI CARDS */}
       <div className="kpi-row">
         <div className="kpi-compact-card">
           <h4>LTIFR</h4>
-          <div className="kpi-value" style={{ color: stats.ltifr <= stats.ltifrTarget ? 'var(--success)' : 'var(--danger)' }}>
-            {stats.ltifr.toFixed(2)}
+          <div className="kpi-value" style={{ color: stats.ltifr === null ? 'var(--text-muted)' : stats.ltifr <= stats.ltifrTarget ? 'var(--success)' : 'var(--danger)' }}>
+            {stats.ltifr === null ? '—' : stats.ltifr.toFixed(2)}
           </div>
           <p className="kpi-sub">Target: {stats.ltifrTarget}</p>
         </div>
@@ -343,8 +291,8 @@ export default function Dashboard() {
         </div>
         <div className="kpi-compact-card">
           <h4>Overall Compliance</h4>
-          <div className="kpi-value" style={{ color: 'var(--primary)' }}>{stats.overallCompliance}%</div>
-          <p className="kpi-sub">PPE • Certs • Compliance</p>
+          <div className="kpi-value" style={{ color: 'var(--text-muted)' }}>—</div>
+          <p className="kpi-sub">Scoring not yet defined</p>
         </div>
         <div className="kpi-compact-card">
           <h4>Safety Activities</h4>

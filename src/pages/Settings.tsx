@@ -165,6 +165,11 @@ export default function Settings() {
   };
 
   const handleSaveProject = async () => {
+    if (sites.some(s => !s.name.trim())) {
+      alert("Every site needs a name.");
+      return;
+    }
+
     if (!projectName) {
       alert("Please enter a project name.");
       return;
@@ -183,6 +188,7 @@ export default function Settings() {
         const { data, error } = await supabase.from('projects').insert([projectPayload]).select().single();
         if (error) throw error;
         projectId = data.id;
+        setEditingProjectId(data.id); // a retry must not create the project twice
       } else {
         const { error } = await supabase.from('projects').update(projectPayload).eq('id', projectId);
         if (error) throw error;
@@ -203,26 +209,27 @@ export default function Settings() {
           status: 'active'
         };
 
-        if (!site.id.toString().includes('.')) {
-          // existing site, update
-          // (for simplicity, we are inserting only new sites)
-        } else {
-          await supabase.from('sites').insert([sitePayload]);
-        }
+        // Every site in this form is new: saved sites are never loaded into it
+        const { error: siteError } = await supabase.from('sites').insert([sitePayload]);
+        if (siteError) throw siteError;
+        setSites(current => current.filter(s => s.id !== site.id));
       }
 
       // Save contractors
       for (const contractor of contractors) {
         if (contractor.contractorId) {
-          await supabase.from('project_contractors').insert([{
+          const { error: contractorError } = await supabase.from('project_contractors').insert([{
             project_id: projectId,
             contractor_id: contractor.contractorId,
             scope_of_work: contractor.scopeOfWork,
             status: contractor.status
           }]);
+          if (contractorError) throw contractorError;
+          setContractors(current => current.filter(c => c.id !== contractor.id));
         }
       }
 
+      window.dispatchEvent(new Event('siteChanged'));
       alert("Project saved successfully!");
       resetProjectForm();
       fetchProjects();
@@ -234,6 +241,7 @@ export default function Settings() {
   const handleDeleteProject = async (id: string) => {
     if (!window.confirm("Delete this project? This will unlink sites and contractors.")) return;
     await supabase.from('projects').delete().eq('id', id);
+    window.dispatchEvent(new Event('siteChanged'));
     fetchProjects();
   };
 

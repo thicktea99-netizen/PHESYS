@@ -1,5 +1,5 @@
 // src/pages/LogRiskAssessment.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { Link, useSearchParams, useParams, useNavigate } from 'react-router-dom';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -10,6 +10,7 @@ import '../styles/Forms.css';
 import '../styles/LogInspection.css';
 import '../styles/RiskAssessment.css';
 
+import { saveJsaSteps, saveRamsHazards } from '../lib/saveRiskAssessment';
 import LoadingState from '../components/LoadingState';
 
 const emptyJsaHazard = () => ({ id: Date.now(), hazard_description: '', consequence: '', initial_controls: '' });
@@ -40,6 +41,7 @@ export default function LogRiskAssessment() {
   const [searchParams] = useSearchParams();
 
   const urlType = (searchParams.get('type') || 'JSA') as 'JSA' | 'RAMS';
+  const createdId = useRef<string | undefined>(undefined);
   const [sitesList, setSitesList] = useState<{ id: string, name: string }[]>([]);
   const [loading, setLoading] = useState(!!id);
 
@@ -47,6 +49,7 @@ export default function LogRiskAssessment() {
     register,
     control,
     handleSubmit,
+    setValue,
     watch,
     reset,
     formState: { errors, isSubmitting },
@@ -110,16 +113,19 @@ export default function LogRiskAssessment() {
       };
 
       if (raData.assessment_type === 'JSA') {
-        const { data: stepsData } = await supabase.from('ra_steps').select('*').eq('assessment_id', id).order('step_number');
+        const { data: stepsData, error: stepsError } = await supabase.from('ra_steps').select('*').eq('assessment_id', id).order('step_number');
+        if (stepsError) throw stepsError;
 
         // N+1 fix: fetch only hazards for these steps
         const stepIds = (stepsData || []).map(s => s.id);
-        const hazardsData = stepIds.length > 0
-          ? (await supabase.from('ra_hazards').select('*').in('step_id', stepIds)).data
-          : [];
+        const { data: hazardsData, error: hazardsError } = stepIds.length > 0
+          ? await supabase.from('ra_hazards').select('*').in('step_id', stepIds)
+          : { data: [], error: null };
+        if (hazardsError) throw hazardsError;
 
         const formattedSteps = (stepsData || []).map(step => ({
           id: Date.now() + Math.random(), // local UI id
+          dbId: step.id,
           step_number: step.step_number,
           step_description: step.step_description,
           hazards: (hazardsData || [])
@@ -135,10 +141,12 @@ export default function LogRiskAssessment() {
         reset({ ...baseValues, steps: formattedSteps, hazards: [] });
       } else {
         // RAMS
-        const { data: stepsData } = await supabase.from('ra_steps').select('*').eq('assessment_id', id);
+        const { data: stepsData, error: stepsError } = await supabase.from('ra_steps').select('*').eq('assessment_id', id);
+        if (stepsError) throw stepsError;
         let flatHazards: any[] = [];
         if (stepsData && stepsData.length > 0) {
-          const { data: hz } = await supabase.from('ra_hazards').select('*').eq('step_id', stepsData[0].id);
+          const { data: hz, error: hzError } = await supabase.from('ra_hazards').select('*').eq('step_id', stepsData[0].id);
+          if (hzError) throw hzError;
           flatHazards = hz || [];
         }
         reset({
@@ -161,7 +169,8 @@ export default function LogRiskAssessment() {
         });
       }
     } catch (error: any) {
-      alert(error.message);
+      alert('Error loading assessment: ' + error.message);
+      navigate('/risk-assessments'); // never let a half-loaded form be saved
     } finally {
       setLoading(false);
     }
@@ -169,7 +178,7 @@ export default function LogRiskAssessment() {
 
   const onSubmit = async (values: RiskAssessmentFormValues) => {
     try {
-      let assessmentId = id;
+      let assessmentId = id ?? createdId.current;
 
       const parentPayload = {
         task_name: values.taskName,
@@ -188,122 +197,17 @@ export default function LogRiskAssessment() {
         const { data, error } = await supabase.from('risk_assessments').insert([parentPayload]).select().single();
         if (error) throw error;
         assessmentId = data.id;
+        createdId.current = data.id;
       } else {
         const { error } = await supabase.from('risk_assessments').update(parentPayload).eq('id', assessmentId);
         if (error) throw error;
       }
 
       if (values.assessmentType === 'JSA') {
-        // Fetch existing DB steps + hazards for this assessment (for diff-based delete)
-        const { data: existingSteps } = await supabase.from('ra_steps').select('id').eq('assessment_id', assessmentId);
-        const existingStepIds = (existingSteps || []).map(s => s.id);
-
-        const existingHazards = existingStepIds.length > 0
-          ? (await supabase.from('ra_hazards').select('id, step_id').in('step_id', existingStepIds)).data || []
-          : [];
-
-        const formStepIds = new Set<number>(); // local ids only; DB ids not tracked separately
-        const keptDbStepIds = new Set<string>();
-        const keptDbHazardIds = new Set<string>();
-
-        // Save steps
-        for (const step of values.steps) {
-          if (step.id > 1000000000 && step.id < 2000000000) {
-            // brand-new step (Date.now() fallback id) — insert
-            const { data: newStep } = await supabase
-              .from('ra_steps')
-              .insert([{ assessment_id: assessmentId, step_number: step.step_number, step_description: step.step_description }])
-              .select()
-              .single();
-            if (newStep) keptDbStepIds.add(newStep.id);
-
-            // Insert hazards for new step
-            for (const h of step.hazards) {
-              await supabase.from('ra_hazards').insert([{
-                step_id: newStep.id,
-                hazard_description: h.hazard_description,
-                consequence: h.consequence ?? null,
-                initial_controls: h.initial_controls ?? null,
-              }]);
-            }
-          } else {
-            // existing step (loaded from DB) — update
-            const { data: existingStep } = await supabase
-              .from('ra_steps')
-              .select('id')
-              .eq('assessment_id', assessmentId)
-              .eq('step_number', step.step_number)
-              .maybeSingle();
-
-            if (existingStep) {
-              keptDbStepIds.add(existingStep.id);
-              await supabase.from('ra_steps').update({ step_description: step.step_description }).eq('id', existingStep.id);
-
-              // Simple approach: delete existing hazards for this step and re-insert
-              await supabase.from('ra_hazards').delete().eq('step_id', existingStep.id);
-              for (const h of step.hazards) {
-                await supabase.from('ra_hazards').insert([{
-                  step_id: existingStep.id,
-                  hazard_description: h.hazard_description,
-                  consequence: h.consequence ?? null,
-                  initial_controls: h.initial_controls ?? null,
-                }]);
-              }
-            }
-          }
-        }
-
-        // Delete steps removed in the UI (and their hazards)
-        for (const dbStep of existingSteps || []) {
-          if (!keptDbStepIds.has(dbStep.id)) {
-            await supabase.from('ra_hazards').delete().eq('step_id', dbStep.id);
-            await supabase.from('ra_steps').delete().eq('id', dbStep.id);
-          }
-        }
-
-        // Suppress unused-variable warnings (formStepIds kept for future use)
-        void formStepIds;
-        void keptDbHazardIds;
-        void existingHazards;
-
+        await saveJsaSteps(supabase, assessmentId!, values.steps ?? [],
+          (index, dbId) => setValue(`steps.${index}.dbId`, dbId));
       } else {
-        // RAMS
-        let parentStepId: string | null = null;
-        const { data: existingSteps } = await supabase.from('ra_steps').select('id').eq('assessment_id', assessmentId).limit(1);
-        if (existingSteps && existingSteps.length > 0) {
-          parentStepId = existingSteps[0].id;
-        } else {
-          const { data } = await supabase
-            .from('ra_steps')
-            .insert([{ assessment_id: assessmentId, step_number: 1, step_description: 'Overall Task Hazards' }])
-            .select()
-            .single();
-          parentStepId = data!.id;
-        }
-
-        // Simple approach: delete all RAMS hazards and re-insert (no stable ids tracked)
-        await supabase.from('ra_hazards').delete().eq('step_id', parentStepId);
-
-        for (const h of values.hazards) {
-          const initialRisk = h.initial_likelihood * h.initial_consequence;
-          const residualRisk = h.residual_likelihood * h.residual_consequence;
-          await supabase.from('ra_hazards').insert([{
-            step_id: parentStepId,
-            hazard_description: h.hazard_description,
-            who_harmed: h.who_harmed ?? null,
-            consequence: h.consequence ?? null,
-            initial_likelihood: h.initial_likelihood,
-            initial_consequence: h.initial_consequence,
-            initial_risk: initialRisk,
-            initial_controls: h.initial_controls ?? null,
-            residual_likelihood: h.residual_likelihood,
-            residual_consequence: h.residual_consequence,
-            residual_risk: residualRisk,
-            additional_controls: h.additional_controls ?? null,
-            responsible_person: h.responsible_person ?? null,
-            target_date: h.target_date ?? null,
-          }]);
-        }
+        await saveRamsHazards(supabase, assessmentId!, values.hazards ?? []);
       }
 
       alert('Risk Assessment saved successfully!');

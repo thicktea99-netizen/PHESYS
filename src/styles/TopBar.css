@@ -65,6 +65,13 @@
   color: #374151;
 }
 
+/* long site lists end in "..." and show in full on hover */
+.topbar-sites {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;
