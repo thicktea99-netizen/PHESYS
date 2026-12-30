@@ -69,16 +69,33 @@ import LoadingBar from './components/LoadingBar';
 import Reports from './pages/Reports';
 
 import Footer from './components/Footer';
+import ProtectedRoute from './components/ProtectedRoute';
+import Login from './pages/Login';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
   return (
     <BrowserRouter>
-      <LoadingBar />
-      <div className="app-container">
-        <Sidebar />
-        <div className="main-content">
-          <TopBar />
-          <main className="page-content">
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/reset-password"
+          element={
+            <ProtectedRoute>
+              <ResetPassword />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <ProtectedRoute>
+              <LoadingBar />
+              <div className="app-container">
+                <Sidebar />
+                <div className="main-content">
+                  <TopBar />
+                  <main className="page-content">
             <Routes>
               {/* Dashboard */}
               <Route path="/" element={<Dashboard />} />
@@ -234,11 +251,13 @@ function App() {
             {/* Footer             */}
             <Footer />
            
-
-
-          </main>
-        </div>
-      </div>
+                  </main>
+                </div>
+              </div>
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
     </BrowserRouter>
   );
 }

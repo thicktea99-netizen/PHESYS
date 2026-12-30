@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { Siren } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import EmergencyModal from './EmergencyModal';
+import { useAuth } from '../auth/AuthContext';
+import { LogOut } from 'lucide-react';
 import '../styles/TopBar.css';
 
 // Greeting based on the hour of the day (uses the device clock)
@@ -15,6 +17,7 @@ function getGreeting(date: Date) {
 }
 
 export default function TopBar() {
+  const { signOut, user } = useAuth();
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState(false);
   const [emergencyContacts, setEmergencyContacts] = useState<any[]>([]);
   const [emergencyInfo, setEmergencyInfo] = useState({ 
@@ -117,6 +120,14 @@ export default function TopBar() {
   });
   const title = headerInfo.projectName || headerInfo.companyName || 'HSE Management System';
 
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch (error: unknown) {
+      alert(error instanceof Error ? error.message : 'Unable to sign out.');
+    }
+  };
+
   return (
     <>
       <header className="topbar">
@@ -131,6 +142,17 @@ export default function TopBar() {
           <p className="topbar-meta">{dateText}</p>
         </div>
         <div className="topbar-right">
+          {user && (
+            <button
+              type="button"
+              className="topbar-signout"
+              onClick={() => void handleSignOut()}
+              title="Sign out"
+            >
+              <LogOut size={18} />
+              <span>Sign out</span>
+            </button>
+          )}
           <button 
             className="emergency-bell" 
             onClick={() => setIsEmergencyModalOpen(true)}

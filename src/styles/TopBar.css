@@ -80,6 +80,26 @@
   gap: 16px;
 }
 
+.topbar-signout {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1e293b;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.topbar-signout:hover {
+  background: #fff;
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
 
 .user-profile {
   font-weight: 600;

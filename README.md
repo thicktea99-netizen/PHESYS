@@ -1,4 +1,16 @@
-# React + TypeScript + Vite
+# PHESYS
+
+Personal HSE management system built with React, TypeScript, Vite, and Supabase.
+
+## Authentication setup
+
+1. In Supabase, open **Authentication > Users** and create the single administrator account.
+2. Confirm or manually verify the administrator email.
+3. Apply `supabase/migrations/20261230173800_authenticated_only_rls.sql` in the Supabase SQL Editor.
+4. Add the administrator's email and password only to the Supabase Auth provider. Do not place the password in the frontend or repository.
+5. Start the app and sign in at `/login`.
+
+The first migration restricts public application tables and the `inspection-photos` storage bucket to authenticated sessions. Before deploying, verify that an unauthenticated browser cannot read or modify any table.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
