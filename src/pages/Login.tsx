@@ -12,6 +12,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [logoFailed, setLogoFailed] = useState(false);
 
   if (session) {
     const from = (location.state as { from?: string } | null)?.from || '/';
@@ -51,87 +52,65 @@ export default function Login() {
 
   return (
     <main className="login-page">
-      <section className="login-shell">
-        <aside className="login-brand-panel">
-          <div className="login-brand-overlay" />
-          <div className="login-brand-content">
-            <div className="login-brand-logo">
-              <img
-                src="/images/phesys-logo.png"
-                alt="PHESYS"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                  event.currentTarget.nextElementSibling?.removeAttribute('hidden');
-                }}
-              />
-              <Shield className="login-brand-logo-fallback" size={42} hidden />
-              <div>
-                <strong>PHESYS</strong>
-                <span>Health, Safety & Environment</span>
-              </div>
-            </div>
+      <div className="login-container">
+        <header className="login-brand">
+          {logoFailed ? (
+            <Shield className="login-brand-icon" size={44} />
+          ) : (
+            <img src="/images/phesys_logo.png" alt="" onError={() => setLogoFailed(true)} />
+          )}
+          <strong>PHESYS</strong>
+          <span>Health, Safety &amp; Environment</span>
+        </header>
 
-            <div className="login-brand-copy">
-              <h2>Protect people.<br />Improve performance.</h2>
-              <p>
-                Your central platform for safety operations, compliance,
-                incident control, and workforce protection.
-              </p>
-            </div>
+        <form className="login-card" onSubmit={handleSubmit}>
+          <div className="login-card-heading">
+            <h1>Welcome back</h1>
+            <p>Sign in to continue to PHESYS.</p>
           </div>
-        </aside>
 
-        <section className="login-form-panel">
-          <form className="login-card" onSubmit={handleSubmit}>
-            <div className="login-card-heading">
-              <span>Administrator Access</span>
-              <h1>Welcome back</h1>
-              <p>Sign in to continue to PHESYS.</p>
-            </div>
+          {error && <div className="login-alert login-alert-error">{error}</div>}
+          {message && <div className="login-alert login-alert-success">{message}</div>}
 
-            {error && <div className="login-alert login-alert-error">{error}</div>}
-            {message && <div className="login-alert login-alert-success">{message}</div>}
+          <div className="login-field">
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="admin@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
 
-            <div className="login-field">
-              <label htmlFor="email">Email address</label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="admin@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </div>
+          <div className="login-field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </div>
 
-            <div className="login-field">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </div>
+          <button type="submit" className="login-submit" disabled={submitting}>
+            {submitting ? 'Signing in...' : 'Sign in'}
+          </button>
+          <button type="button" className="login-reset" onClick={handleReset}>
+            Forgot password?
+          </button>
+        </form>
 
-            <button type="submit" className="login-submit" disabled={submitting}>
-              {submitting ? 'Signing in...' : 'Sign in'}
-            </button>
-            <button type="button" className="login-reset" onClick={handleReset}>
-              Forgot password?
-            </button>
-          </form>
-
-          <footer className="login-footer">
-            <span>&copy; {new Date().getFullYear()} PHESYS</span>
-            <span>Powered by <strong>ThickteaDev</strong></span>
-          </footer>
-        </section>
-      </section>
+        <footer className="login-footer">
+          <span>&copy; {new Date().getFullYear()} PHESYS</span>
+          <span>Powered by <strong>ThickteaDev</strong></span>
+        </footer>
+      </div>
     </main>
   );
 }

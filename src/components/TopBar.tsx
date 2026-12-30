@@ -142,17 +142,6 @@ export default function TopBar() {
           <p className="topbar-meta">{dateText}</p>
         </div>
         <div className="topbar-right">
-          {user && (
-            <button
-              type="button"
-              className="topbar-signout"
-              onClick={() => void handleSignOut()}
-              title="Sign out"
-            >
-              <LogOut size={18} />
-              <span>Sign out</span>
-            </button>
-          )}
           <button 
             className="emergency-bell" 
             onClick={() => setIsEmergencyModalOpen(true)}
@@ -161,6 +150,17 @@ export default function TopBar() {
             <span className="emergency-dot"></span>
             <span className="tooltip-text">Emergency Info</span>
           </button>
+          {user && (
+            <button
+              type="button"
+              className="topbar-signout"
+              onClick={() => void handleSignOut()}
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={18} />
+            </button>
+          )}
         </div>
       </header>
 

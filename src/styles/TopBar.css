@@ -1,14 +1,12 @@
-
-
 .topbar {
   height: 100px;
-  background-color: #94a3b8;   /* temporarily grey-blue instead of white, to help diagnose */
+  flex-shrink: 0;
+  background-color: #fff;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.3) 50%, rgba(255, 255, 255, 0.25) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.25)),
     url('/images/header_bg.png');
   background-size: cover;
   background-position: center;
-  background-repeat: no-repeat;
   border-bottom: 1px solid var(--border);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -17,25 +15,21 @@
   padding: 0 24px;
 }
 
-
-.topbar-left {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0; /* lets long project names shorten instead of pushing the bell */
-}
-
-
 .topbar-left,
 .topbar-center {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  min-width: 0; /* lets long project names shorten */
+}
+
+/* frosted panels keep the text readable over the photo */
+.topbar-left,
+.topbar-center {
   padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.5);   
- 
-  border-radius: 12px; 
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
 }
 
 .topbar-left {
@@ -71,35 +65,37 @@
   color: #374151;
 }
 
-
-
 .topbar-right {
   display: flex;
   align-items: center;
-  justify-self: end;   /* ← add this line */
+  justify-self: end;
   gap: 16px;
 }
 
+/* Round icon button, same size as the emergency button */
 .topbar-signout {
-  height: 38px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.9);
-  color: #1e293b;
-  font-weight: 700;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+  color: #fff;
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 .topbar-signout:hover {
-  background: #fff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--primary);
 }
 
+.topbar-signout:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 .user-profile {
   font-weight: 600;
@@ -243,6 +239,10 @@
 @media (max-width: 1000px) {
   .topbar { grid-template-columns: minmax(0, 1fr) auto; }
   .topbar-center { display: none; }
+}
+
+@media (max-width: 640px) {
+  .topbar { padding: 0 12px; }
 }
 
 @media print {
